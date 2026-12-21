@@ -1602,7 +1602,89 @@
       pills.append(b);
     }
     initUndergroundStartFaq();
+    initUndergroundOneMap();
     renderUndergroundMode();
+  }
+
+  function initUndergroundOneMap() {
+    const data = guides.undergroundOneMap;
+    if (!data) return;
+    $('onemap-ver').textContent = data.version;
+    $('onemap-sub').textContent = data.subtitle;
+    $('onemap-banner').textContent = data.banner;
+    $('onemap-footnote').textContent = data.footnote;
+
+    const wrap = $('onemap-zones-container');
+    wrap.replaceChildren();
+    const zoneIndexMap = { volcanic: 0, flooded: 1, shadowy: 2, crystal: 3, tunnels: 4, ancient: 5 };
+    const altLabel = { up: '↑上位', down: '↓下位', swap: '⇄平替' };
+
+    for (const z of data.zones) {
+      const box = el('div', '', 'ug-zone-box onemap-zone-box');
+      box.style.setProperty('--zone-color', z.color);
+
+      const head = el('div', '', 'ug-zone-head');
+      const titleWrap = el('div');
+      titleWrap.append(el('div', `${z.icon} ${z.name}`, 'ug-zone-title'));
+      const foeRow = el('div', '', 'types-row');
+      foeRow.style.marginTop = '6px';
+      for (const fk of z.foes) foeRow.append(typeBadge(typeByKey.get(fk), false));
+      titleWrap.append(foeRow);
+      head.append(titleWrap);
+      box.append(head);
+
+      const teamList = el('div', '', 'onemap-team-list');
+      for (const tm of z.teams) {
+        const row = el('div', '', 'onemap-team-card');
+        const top = el('div', '', 'onemap-team-top');
+        top.append(
+          el('span', `推荐队伍 ${tm.no}`, 'onemap-team-no'),
+          el('span', `预期 ${tm.fl} 层`, 'onemap-team-fl')
+        );
+
+        const memGrid = el('div', '', 'onemap-members-grid');
+        for (const m of tm.members) {
+          const p = pokemonById.get(m.id);
+          if (!p) continue;
+          const cell = el('div', '', 'onemap-member-cell');
+          const mainBtn = el('button', '', 'onemap-member-btn');
+          mainBtn.type = 'button';
+          mainBtn.onclick = () => openProfile(p.id, zoneIndexMap[z.key]);
+          mainBtn.append(
+            createSprite(p.id, 'sm'),
+            (() => {
+              const info = el('div', '', 'onemap-member-info');
+              const nm = el('strong', `${p.name}${m.shiny ? ' ✨' : ''}`);
+              const tag = el('span', m.shiny ? '★ 闪光满阶' : '普通满阶', 'dp-tag ' + (m.shiny ? 'dp-shiny' : ''));
+              info.append(nm, tag);
+              return info;
+            })()
+          );
+          cell.append(mainBtn);
+
+          if (m.alt) {
+            const ap = pokemonById.get(m.alt.id);
+            if (ap) {
+              const altBtn = el('button', '', 'onemap-alt-btn');
+              altBtn.type = 'button';
+              altBtn.onclick = () => openProfile(ap.id, zoneIndexMap[z.key]);
+              altBtn.append(
+                el('span', `${altLabel[m.alt.kind] || '替代'}${m.alt.diff ? ` (${m.alt.diff})` : ''}`, 'onemap-alt-kind ' + m.alt.kind),
+                el('span', `${ap.name}${m.alt.shiny ? ' ✨' : '（普通）'}`)
+              );
+              cell.append(altBtn);
+            }
+          }
+          memGrid.append(cell);
+        }
+
+        row.append(top, memGrid);
+        if (tm.note) row.append(el('div', tm.note, 'onemap-team-note'));
+        teamList.append(row);
+      }
+      box.append(teamList);
+      wrap.append(box);
+    }
   }
 
   function initUndergroundStartFaq() {
@@ -1645,9 +1727,11 @@
 
   function renderUndergroundMode() {
     const isStartFaq = ugMode === 'startFaq';
+    const isOneMap = ugMode === 'oneMap';
     $('ug-startfaq-panel').hidden = !isStartFaq;
-    $('ug-rankings-panel').hidden = isStartFaq;
-    if (isStartFaq) return;
+    $('ug-onemap-panel').hidden = !isOneMap;
+    $('ug-rankings-panel').hidden = isStartFaq || isOneMap;
+    if (isStartFaq || isOneMap) return;
 
     const data = getActiveUndergroundData();
     const isRank5 = ugMode === 'rank5';
@@ -2338,21 +2422,30 @@
     $('dlg-score-details').hidden = true;
     $('dlg-score-toggle').textContent = '展开公式拆解';
     if (curScore) {
-      $('dlg-score-headline').textContent = `当前模式（${ACTIVITIES.get(activity)[0]}）评分：${num2.format(curScore.rating)}`;
+      $('dlg-score-headline').textContent = `当前模式（${ACTIVITIES.get(activity)[0]}）实机评分：${num2.format(curScore.rating)}`;
       const pts = curScore.normalizedPoints;
       const ms = curScore.moveScore;
+      const em = curScore.engineMeta;
       const parts = [
-        `耐久分：${numInt.format(pts.tank)}`,
-        `进攻分：${numInt.format(pts.offense)}`,
-        `原始总分：${num2.format(curScore.score)}`,
+        `线性耐久参考：${numInt.format(pts.tank)}`,
+        `招式参考：${numInt.format(pts.offense)}`,
+        `原始实战分：${num2.format(curScore.score)}`,
       ];
-      if (activity === 'tower') {
-        parts.push(`速度档位：${numSign.format(curScore.speedTier)}（${numPct.format(curScore.speedTank + curScore.speedOffense)}）`);
+      if (activity === 'boss' && em) {
+        parts.push(`前12优势Boss均伤：${numInt.format(em.top12)}`);
+        if (em.dotAvg > 0) parts.push(`灼伤/毒DOT均值：${numInt.format(em.dotAvg)}`);
+        if (em.immCount > 0) parts.push(`高抗/免疫对位：${em.immCount}只`);
+      } else if (activity === 'tower' && em) {
+        parts.push(`高楼层期望掉血：${num2.format(em.effWear * 100)}%`);
+        parts.push(`先手秒杀率：${num2.format(em.ohkoPct)}%`);
+      } else if (activity === 'underground' && em) {
+        parts.push(`全能抗压：${numInt.format(em.soloScore)}`);
+        parts.push(`联防专精：${numInt.format(em.specScore)}`);
       }
       const moveParts = activity === 'underground'
         ? [`最强招式：${numInt.format(ms.damage)}`, `次强两系均值：${numInt.format(ms.alternativeDamage)}`, `加权输出：${numInt.format(ms.kitDamage)}`]
         : [`主本系：${numInt.format(ms.bestStab)}`, `副本系：${numInt.format(ms.secondStab)}`,
-          ...(activity === 'boss' ? [`主异常加成：${numPct.format(ms.primaryStatus)}`, `混乱加成：${numPct.format(ms.confusion)}`] : []),
+          ...(activity === 'boss' ? [`附加状态系数：${numPct.format(ms.primaryStatus)}`, `混乱系数：${numPct.format(ms.confusion)}`] : []),
           ...(activity === 'tower' ? [`非本系补盲：${numInt.format(ms.coverageDamage)}`] : []),
           `加权输出：${numInt.format(ms.kitDamage)}`];
       $('dlg-score-details').innerHTML = `<div>${parts.join(' · ')}</div><div style="margin-top:4px;">${moveParts.join(' · ')}</div>`;
@@ -2482,8 +2575,8 @@
       hits.append(li);
     });
 
-    $('dlg-ug-reason').textContent = `区域耐久 ${num2.format(z.tank)}（${numPct.format(z.defenseBonus)}）· 区域进攻 ${num2.format(z.offense)}（属性 ${numPct.format(z.offenseBonus)}，生存系数 ${numPct.format(z.survivalFactor - 1)}）` +
-      (z.weaknessFactor < 1 ? ` · 弱点惩罚 ${numPct.format(z.weaknessFactor - 1)}` : ' · 无弱点惩罚');
+    $('dlg-ug-reason').textContent = `实机全能抗压 ${numInt.format(z.soloScore ?? z.tank)}（野怪均损 ${num2.format((z.soloWildWear ?? 0) * 100)}%）· 3人联防专精 ${numInt.format(z.specScore ?? z.offense)}（优势守卫均损 ${num2.format((z.specGuardWear ?? 0) * 100)}%）` +
+      (z.weaknessFactor < 1 ? ` · 单卡有弱点（需队友联防）` : ' · 该区无弱点');
     $('dlg-ug-cov').textContent = `相对最佳中性招式输出：平均 ×${num2.format(z.averageAttack)} · 最差对位 ×${num2.format(z.worstAttack)} · 加权比 ×${num2.format(z.reliableAttack)}`;
   }
 
@@ -2498,6 +2591,7 @@
     zygarde: { title: '基格尔德细胞刷取攻略（v0.6.22）· 高清原图', src: guides.zygardeCellsGuide.image },
     invest: { title: '稀有 & 罕见投资榜（v0.6.01 · 396 只）· 高清原图', src: guides.investmentTiers.image },
     undergroundRank5: { title: '地下探险六区模拟榜（v0.6.251 · Rank 5 含妖精阿尔宙斯与远古区妖精敌池）· 高清原图', src: guides.undergroundGuideRank5.image },
+    undergroundOneMap: { title: '地下通道挖矿一图流（3人协同终局 10 队 · v0.6.292 源码复核）· 高清原图', src: guides.undergroundOneMap.image },
     undergroundStartFaq: { title: '地下探险起始层数选择指南（2026-12-16 碎片与晶洞实算）· 高清原图', src: guides.undergroundStartFloorFaq.image },
     underground: { title: '地下探险六区模拟榜（v0.5.19 · Rank 0 历史榜）· 高清原图', src: guides.undergroundGuide.image },
     farming: { title: '自动重放挂机刷取攻略（v0.6.2 · 77 循环）· 高清原图', src: guides.farmingGuide.image },

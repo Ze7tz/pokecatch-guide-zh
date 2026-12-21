@@ -1,6 +1,6 @@
 # PokéCatch 简体中文全攻略整合站 · 项目维护与跨对话交接手册
 
-> **当前同步版本**：游戏本体 **v0.6.28**（2026-12-19）· **880 形态**（1–6 世代 + 50 超级进化 + `#49317` 阿尔宙斯妖精石板）· **426 招式** · **15 份攻略与高清原图**  
+> **当前同步版本**：游戏本体 **v0.6.292**（2026-12-21）· **实机引擎评分与联防派遣 v2** · **880 形态**（1–6 世代 + 50 超级进化 + `#49317` 阿尔宙斯妖精石板）· **426 招式** · **16 份攻略与高清原图**  
 > **项目路径**：`C:\Users\41670\.gemini\antigravity\scratch\pokecatch-guide-zh`  
 > **GitHub 仓库**：`https://github.com/Ze7tz/pokecatch-guide-zh`（Pages：`https://ze7tz.github.io/pokecatch-guide-zh/`）  
 > **使用方式**：在线访问 GitHub Pages / 自建镜像，或直接双击 [index.html](index.html) 100% 离线打开。
@@ -18,14 +18,15 @@ pokecatch-guide-zh/
 ├── js/
 │   ├── data-dex.js     # window.PC_DEX (880 形态) + window.PC_MOVE_ZH (426 招式简中译名)
 │   ├── data-weights.js # window.PC_WEIGHT_DATA (18×18 属性克制表 + 880 形态 Lv.100 招式配置)
-│   ├── data-guides.js  # window.PC_GUIDES (全部 15 份攻略长图的结构化简中数据)
-│   ├── scoring.js      # window.PCScoring (移植自原站 weight-scoring.mjs v72，含 Boss/地下/对战塔与匈牙利算法；远古区已含妖精)
+│   ├── data-engine.js  # window.PC_ENGINE_DATA (v0.6.292 真实敌池：64 Boss / 332 对战塔 / 6 区野怪+守卫 / 307 状态招式 / single & TEAM_APART)
+│   ├── data-guides.js  # window.PC_GUIDES (全部 16 份攻略长图的结构化简中数据，含地下通道挖矿一图流)
+│   ├── scoring.js      # window.PCScoring (v2 实机引擎评分：线性 HP + 64 Boss Hs() + 332 对战塔战损 + 地下全能/联防双评估)
 │   ├── app.js          # window.PCApp (主渲染、评分器、全图鉴、所有攻略页签、深度档案弹窗、灯箱、主题切换)
 │   ├── type-tools.js   # window.PCTypeTools (🛡️ 属性攻防覆盖表 + 🎯 打击面计算器，1–6 世代无特性规则)
-│   └── box-dispatch.js # window.PCBox (💻 宝可梦电脑普通/异色独立养成 + 6 地区异色图鉴加成 + 🤖 地下 4 探险位最优联合派遣)
+│   └── box-dispatch.js # window.PCBox (💻 宝可梦电脑 + 🤖 v2 3人小队 autoSwitch 协同派遣 + 实机蒙特卡洛预期层数模拟)
 ├── scripts/
 │   └── verify.js       # 离线全量自动化校验脚本（执行 `node scripts/verify.js`）
-└── assets/             # 15 张当前在用高清攻略原图（0 冗余文件）
+└── assets/             # 16 张当前在用高清攻略原图（0 冗余文件）
 ```
 
 ### `PC_DEX` 单行数组字段约定（[js/data-dex.js](js/data-dex.js)）
@@ -51,7 +52,13 @@ pokecatch-guide-zh/
 
 ---
 
-## 3. 当前已同步的关键游戏机制（截至 v0.6.28）
+## 3. 当前已同步的关键游戏机制（截至 v0.6.292）
+
+- **实机引擎评分与联防派遣 v2（v0.6.292 源码实测重构）**：
+  - `js/data-engine.js` 提取自游戏本体 `v0.6.292` 源码，内置 64 只终局传说/超级 Boss（含专属 `burst` 技能与 Elite V 血量倍率）、332 只对战塔终局敌池、地下 6 大区完整 1–6 世代野怪池 + 2× 神奥 Top 10 守卫池、307 只纯异常状态招式、`single` 多形态唯一映射与 `TEAM_APART`（莱希拉姆↔焰白酋雷姆、捷克罗姆↔暗黑酋雷姆互斥）。
+  - `js/scoring.js` 全面采用源码线性 HP 公式，Boss 战复现 `Hs()` 乘法输出×生存与 `1/60` 真实灼伤/中毒 DOT，对战塔评估跨层不回血平均掉血 + 先手秒杀 + 防御抗性，地下探险兼顾全能抗压与 `autoSwitch` 联防专精。
+  - `js/box-dispatch.js` 全面升级为 3 人小队 `autoSwitch` 协同优化器（贪心构建 + 替补/跨队 2-opt 局部搜索，默认软优先拆分同物种并支持「严禁同物种同队」开关、一键排除 4 队 / 排除本队 / 撤销上一步），内置确定性实机蒙特卡洛模拟器直接输出每队预期层数与高危终结者预警。
+  - 「⛏️ 地下探险 → 🗺️ 挖矿一图流（终局 10 队）」已完整收录并经实机引擎 540 趟蒙特卡洛验算。
 
 - **超级进化与至尊宝石（v0.6.2–v0.6.252）**：
   - 8 只传说超级为 `supreme`（至尊宝石，原蛋白石），且至尊宝石只存在其覆盖的 **9 种属性**（超能力、格斗、龙、飞行、水、地面、火、岩石、妖精）；`SUPREME_TYPES` 见 `js/app.js`。

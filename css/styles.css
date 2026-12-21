@@ -2144,6 +2144,116 @@ button.tc-pill:hover { transform: translateY(-1px); filter: brightness(1.06); }
   color: var(--rose);
   background: var(--bg-card-hover);
 }
+.dp-tag.dp-guard { color: var(--amber); border-color: var(--amber); background: var(--callout-warn-bg); }
+.dispatch-bay-foot {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+/* 地下通道挖矿一图流（3人协同终局队） */
+.onemap-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.onemap-team-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.onemap-team-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.onemap-team-no {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.onemap-team-fl {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--emerald);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.onemap-members-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.onemap-member-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.onemap-member-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.onemap-member-btn:hover { border-color: var(--primary); background: var(--bg-card-hover); }
+.onemap-member-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.onemap-member-info strong {
+  font-size: 0.86rem;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onemap-alt-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.onemap-alt-btn:hover { border-color: var(--primary); color: var(--text-strong); }
+.onemap-alt-kind { font-weight: 800; }
+.onemap-alt-kind.up { color: var(--amber); }
+.onemap-alt-kind.down { color: var(--primary-text); }
+.onemap-alt-kind.swap { color: var(--emerald); }
+.onemap-team-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border-left: 3px solid var(--zone-color, var(--primary));
+  padding: 6px 10px;
+  border-radius: 0 6px 6px 0;
+}
 
 /* ==================== v0.6.0 超级进化 / 阿尔宙斯 / 异色图鉴面板 ==================== */
 .shinydex-panel {

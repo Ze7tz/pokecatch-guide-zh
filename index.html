@@ -7,7 +7,7 @@
   <script>
     (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=0.6.28.1">
+  <link rel="stylesheet" href="css/styles.css?v=0.6.292">
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +16,7 @@
         <div class="brand-logo" aria-hidden="true">💎</div>
         <div>
           PokéCatch 简体中文攻略站
-          <span class="brand-sub">v0.6.28 在线 / 离线通用版 · 至尊宝石 &amp; 超级进化 · 880 形态全图鉴</span>
+          <span class="brand-sub">v0.6.292 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -61,8 +61,8 @@
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.28 本体数据 · 880 形态 · 全员动态闪光加成</span></h1>
-            <p class="hero-desc">直接同步游戏 v0.6.28 本体数据：收录全 880 形态（含妖精石板阿尔宙斯、50 只超级进化与至尊宝石 9 属性体系）、全员（含传说宝可梦与超级进化）按本体所属地区异色图鉴动态计算闪光加成（0%–20%），支持实时调整权重、计算三大玩法评分与地下六区最优配队。</p>
+            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.292 实机引擎算法 v2 · 880 形态 · 动态闪光</span></h1>
+            <p class="hero-desc">基于开源 v0.6.292 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 6 大区真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，彻底告别纸上谈兵。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact" id="btn-export-custom">📤 导出自定义</button>
@@ -119,14 +119,12 @@
         <p class="section-sub" style="margin-top:10px;">提示：可直接拖拽宝可梦卡片调整同属性列中的 S/A/B/C 排位，或在「全图鉴查询」弹窗中点击「放入宝石梯队」；你的自定义修改会自动保存在本地浏览器中。</p>
 
         <details class="accordion">
-          <summary>📘 系统推荐梯队（S 至 C）的详细计算规则说明</summary>
-          <p><strong>评分标准化：</strong>每种玩法都有独立的种族值权重。每只宝可梦下方显示的评分 = 100 ×（该宝可梦原始得分 ÷ 当前玩法全稀有度最高原始得分），最高者恒为 100 分。</p>
-          <p><strong>动态闪光加成规则（全员含传说 &amp; 超级）：</strong>游戏现已开放全员异色（含传说、幻之与超级进化），不再固定为 +10% 且传说宝可梦同样享受加成！按该物种<strong>本体所属地区</strong>的异色图鉴完成度每满 10% 提供 +2% 全属性加成（最高 +20%，超级进化按原形态所属地区计算，如超级烈咬陆鲨归属神奥）。默认模式直接联动「💻 宝可梦电脑」中的 6 地区滑块，也可在评分器上方切换「全员满闪 +20% / 统一 +10% / 无闪光」进行横向对比。</p>
-          <p><strong>100 级招式与伤害估算：</strong>采用 PokéCatch Online 100 级可学进攻招式（含退化形态继承招式）及其游戏内有效威力与命中率。按 100 级攻击中性目标（双防 100）估算，并计入 ×1.5 本系加成（STAB）。</p>
-          <p><strong>基础耐久（坦度）：</strong>公式为 <code>13 × √(加权HP) × (加权防御 + 加权特防) / 2</code>；若拥有任意属性免疫，基础耐久额外 +7.5%。</p>
-          <p><strong>Boss 模式：</strong>输出取最强本系招式 + 10% 第二属性最强本系招式（若有），忽略速度。同时叠加最高期望异常状态加成：灼伤/中毒基础系数 20%、冰冻 15%、麻痹/睡眠 10%、混乱 5%（按命中率与触发率加权，混乱可与主异常叠加）。</p>
-          <p><strong>对战塔模式：</strong>双本系时按 60% / 40% 权重计算最强双本系，单本系按 85%；另取前三个不同属性的非本系补盲招式，依次加权 15% / 10% / 5%。速度以 92 为基准，每高出或低于基准完整 15%，进攻 +5% 或耐久 −5%（上限 ±15%，即 ±3 档）。</p>
-          <p><strong>地下探险模式：</strong>基础输出取 80% 最强招式 + 20% 次强两属性招式均值。区域防御修正 = <code>30% × (1 − 受击平均倍率)</code>；区域进攻修正 = <code>30% × (加权伤害比 − 1)</code>（取 60% 平均比 + 40% 最差对位比），均限制在 ±30%。耐久决定一半的区域进攻得分（低于 100 耐久点按比例缩放，满 100 全额计入）。总分 = (区域耐久 + 区域进攻)，最后每有一个 ×2 弱点乘以 0.75、每有一个 ×4 弱点乘以 0.50。</p>
+          <summary>📘 系统推荐梯队（S 至 C）的实机引擎计算规则说明（v2 升级版）</summary>
+          <p><strong>评分标准化与线性 HP：</strong>全面采用 PokéCatch v0.6.292 本体源码的真实 100 级数值公式（<code>HP = (2×种族值 + 110) × 倍率 × 2.5 × 1.1</code>，不再对 HP 开根号）、精确命中曲线 <code>ACC_CURVE [40, 150, 80]</code>、专属技能威力覆盖 <code>SIGNATURE_POWER</code> 与多段连击期望威力；最终得分按当前玩法全稀有度最高者归一化为 100 分。</p>
+          <p><strong>动态闪光加成（全员含传说 &amp; 超级）：</strong>按物种本体所属地区的异色图鉴完成度每满 10% 提供 +2% 全属性加成（最高 +20%），默认联动「💻 宝可梦电脑」中的 6 地区滑块。</p>
+          <p><strong>Boss 战模式（64 只真实终局 Boss 实战评估）：</strong>复现源码 <code>Hs()</code> 乘法模型（<code>单回合期望伤害 × 生存回合数 + 真实灼伤/中毒 DOT</code>），直接对位全游戏 64 只终局传说区与超级团战 Boss（计入 6v1 怒气反击、满怒 AOE 大招、灼伤/中毒按 Boss 最大 HP 的 1/60 扣血及 Elite V 抗性衰减），按「65% 前 12 优势 Boss 对位 + 35% 全 64 Boss 泛用度」综合评分。</p>
+          <p><strong>对战塔模式（332 只真实终局敌池评估）：</strong>面向高楼层 Top 80 高种族值敌池，计算 1v1 血量跨层继承下的单场期望血量损耗、速度先手一击秒杀（0 掉血）免伤、异常状态减损以及真实防御抗性 / 4 倍弱点风险，按「60% 优势对位（6v3 换人留场）+ 40% 全局抗压」综合倒数评分。</p>
+          <p><strong>地下探险模式（真实 1–6 世代野怪 + 2× 神奥守卫池）：</strong>结合游戏强制开启的 <code>autoSwitch</code> 自动换人机制，各区同时计算「50% 全能抗压（应对全区野怪与 2× 守卫）」与「50% 联防专精（专克高危 2× 守卫与双属性怪的切出收益）」，让超级暴雪王、超级巨金怪、基拉祈、冰伊布等联防核心得到公正评价。如需结合自己电脑练度规划 3 人协同小队与模拟预期层数，请前往「⛏️ 地下探险 → 4 探险位联合派遣」。</p>
         </details>
       </div>
 
@@ -451,10 +449,26 @@
     <section id="tab-underground" class="tab-panel">
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
-          <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 Rank 5 满阶榜（v0.6.251 · 含超级榜）</button>
+          <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 协同派遣 &amp; Rank 5 满阶榜</button>
+          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（终局 10 队）</button>
           <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（12/16 FAQ）</button>
-          <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19 · 500 层）</button>
+          <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19）</button>
         </div>
+      </div>
+
+      <div id="ug-onemap-panel" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🗺️ 地下通道挖矿一图流（3 人协同终局队） <span class="version-pill" id="onemap-ver"></span></h1>
+              <p class="hero-desc" id="onemap-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="undergroundOneMap">🖼️ 查看高清原图</button>
+          </div>
+          <div class="callout info" id="onemap-banner"></div>
+        </div>
+        <div id="onemap-zones-container"></div>
+        <div class="footnote" id="onemap-footnote"></div>
       </div>
 
       <div id="ug-startfaq-panel" hidden>
@@ -530,8 +544,8 @@
       <div class="card dispatch-card" id="ug-dispatch-card">
         <div class="section-head">
           <div>
-            <h2>🤖 我的电脑 · 地下探险智能派遣推荐 <span class="version-pill" id="dispatch-box-badge"></span></h2>
-            <p class="section-sub">读取你在「💻 宝可梦电脑」中录入的普通与异色独立个体（支持 v0.6.0 地区异色图鉴 +0%~+20% 动态加成、等阶 ×1.15^r、已解禁传说异色与超级进化），自动遵守「每队最多 1 只超级」规则组合 4 支全局总战力最高探险队。</p>
+            <h2>🤖 我的电脑 · 地下探险智能派遣推荐（实机联防算法 v2） <span class="version-pill" id="dispatch-box-badge"></span></h2>
+            <p class="section-sub">复现 v0.6.292 实机 <code>autoSwitch</code> 自动换人机制 + 1–6 世代全野怪池 + 2× 神奥守卫池，严格遵守每队限 1 超级、莱希拉姆↔焰白 / 捷克罗姆↔暗黑互斥及多形态唯一规则，自动优化 4 队全局联防并内置实机蒙特卡洛预期层数估算。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact active" data-dispatch-view="bays">🎯 4 探险位联合派遣</button>
@@ -563,9 +577,10 @@
                   <option value="1">1 只（单核参考）</option>
                 </select>
               </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;" title="结合 v0.6.251 Rank 5 满阶游戏引擎实战模拟层数（含超级进化与远古区妖精敌池）对理论分做平滑校准">
-                <input type="checkbox" id="dispatch-sim-boost" checked> 结合 v0.6.251 满阶模拟榜加权
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;" title="默认不勾选：采用软优先拆分策略（仅当同物种同队实机收益确实更高时才同队）；勾选后硬性禁止同一物种（含普通/异色/原始形态）出现在同一支探险队">
+                <input type="checkbox" id="dispatch-no-dup-species"> 严禁同物种同队
               </label>
+              <button type="button" class="btn compact" id="dispatch-btn-deep-sim" title="使用内嵌的 v0.6.292 实机战斗引擎对当前 4 队各跑 60 轮蒙特卡洛模拟（150 层起跳），得出更精确的均层与高危守卫预警">⚡ 深度模拟 (60轮)</button>
             </div>
             <div class="pill-group">
               <button type="button" class="btn compact dispatch-excl-all-btn" id="dispatch-btn-excl-all" title="一键排除当前已派出的全部队伍宝可梦，方便立即规划下一批探险队">🚫 一键排除当前 4 队</button>
@@ -1071,7 +1086,7 @@
 
   <footer>
     <div class="container">
-      PokéCatch 简体中文全攻略整合站 · v0.6.28 在线 / 离线自包含版 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.28 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
+      PokéCatch 简体中文全攻略整合站 · v0.6.292 在线 / 离线自包含版 · 实机引擎评分与联防派遣 v2 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.292 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
     </div>
   </footer>
 
@@ -1203,12 +1218,13 @@
   <div id="toast" class="toast" hidden role="status"></div>
 
   <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
-  <script src="js/data-dex.js?v=0.6.28"></script>
-  <script src="js/data-weights.js?v=0.6.28"></script>
-  <script src="js/data-guides.js?v=0.6.28"></script>
-  <script src="js/scoring.js?v=0.6.28"></script>
-  <script src="js/app.js?v=0.6.28"></script>
-  <script src="js/type-tools.js?v=0.6.28"></script>
-  <script src="js/box-dispatch.js?v=0.6.28.1"></script>
+  <script src="js/data-dex.js?v=0.6.292"></script>
+  <script src="js/data-weights.js?v=0.6.292"></script>
+  <script src="js/data-engine.js?v=0.6.292"></script>
+  <script src="js/data-guides.js?v=0.6.292"></script>
+  <script src="js/scoring.js?v=0.6.292"></script>
+  <script src="js/app.js?v=0.6.292"></script>
+  <script src="js/type-tools.js?v=0.6.292"></script>
+  <script src="js/box-dispatch.js?v=0.6.292"></script>
 </body>
 </html>

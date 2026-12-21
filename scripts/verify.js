@@ -27,7 +27,7 @@ for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js']) {
 // 2. Execute all JS data & scoring scripts in a clean sandbox
 const sandbox = { window: {}, console };
 sandbox.window = sandbox;
-for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-guides.js', 'js/scoring.js']) {
+for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-engine.js', 'js/data-guides.js', 'js/scoring.js']) {
   vm.runInNewContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox, { filename: f });
 }
 
@@ -73,6 +73,14 @@ for (const s of g.investmentTiers.sections) for (const it of s.items) assertDexI
 for (const z of g.undergroundGuide.zones) for (const it of [...z.best, ...z.noLeg]) assertDexId(it.id, 'undergroundGuide');
 for (const z of g.undergroundGuideRank5.zones) {
   for (const it of [...z.best, ...z.noLeg, ...(z.bestMega || [])]) assertDexId(it.id, 'undergroundGuideRank5');
+}
+for (const z of g.undergroundOneMap.zones) {
+  for (const tm of z.teams) {
+    for (const m of tm.members) {
+      assertDexId(m.id, 'undergroundOneMap.' + z.key);
+      if (m.alt) assertDexId(m.alt.id, 'undergroundOneMap.alt.' + z.key);
+    }
+  }
 }
 for (const st of g.megaStoneFinder.story) for (const id of st.ids) assertDexId(id, 'megaStoneFinder.story');
 for (const arr of [g.megaStoneFinder.wildDrops, g.megaStoneFinder.raids, g.megaStoneFinder.mapSpots, g.megaStoneFinder.goalsAndOther, g.megaStoneFinder.azIndex]) {

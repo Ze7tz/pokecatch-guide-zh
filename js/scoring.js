@@ -1,11 +1,15 @@
 'use strict';
 
-// PokéCatch 综合权重评分引擎（完整离线版，移植自原站 weight-scoring.mjs）
+// PokéCatch 真实游戏引擎评分系统 v2（基于 v0.6.292 本体源码 app.js 机制）
+// - 线性 HP 公式：floor((2*HP + 110) * mult * 2.5 * 1.1)
+// - Boss 战：对接 64 只真实终局传说/超级团战 Boss，复现源码 Hs() 乘法输出×生存 + 真实 1/60 灼伤/中毒 DOT
+// - 对战塔：对接 332 只真实终局敌池（高楼层 Top 80），评估跨层不回血平均战损 + 先手秒杀免伤 + 真实防御抗性
+// - 地下探险：对接 6 大区真实 1–6 世代野怪池 + 每 10 层 2× 神奥 Top 10 守卫池，结合 autoSwitch 联防专精收益
 // 种族值顺序：HP(0), 攻击(1), 防御(2), 特攻(3), 特防(4), 速度(5)
 (function (global) {
   const defaultWeights = {
     boss: [1, 1, 1, 1, 1, 0],
-    underground: [1, 1, 1, 1, 1, 0],
+    underground: [1, 1, 1, 1, 1, 1],
     tower: [1, 1, 1, 1, 1, 1],
   };
 
@@ -44,31 +48,10 @@
     return { mode: 'shinydex', mult: 1 + bonusPct / 100, bonusPct, regionGen, regionPct };
   }
 
-  // 全员（含传说、幻之与超级进化）均支持异色加成；按本体所属地区异色图鉴完成度 0%–100% 对应 +0%–+20%
   function statMultiplier(entry) {
     return getShinyInfo(entry).mult;
   }
 
-  const scoreMedians = {
-    tank: 11951.54798364588,
-    offense: {
-      boss: 13342.683636363634,
-      underground: 12912.644,
-      tower: 12723.272920000001,
-    },
-    speed: 92,
-  };
-
-  const statusWeights = {
-    burn: 0.20,
-    poison: 0.20,
-    freeze: 0.15,
-    paralysis: 0.10,
-    sleep: 0.10,
-    confusion: 0.05,
-  };
-
-  const undergroundWorstMatchupWeight = 0.40;
   const undergroundZones = [
     ['fire', 'rock', 'ground'],
     ['grass', 'water', 'electric'],
@@ -87,31 +70,301 @@
     { key: 'ancient', zh: '远古区', en: 'Ancient', icon: '🏛️' },
   ];
 
-  const undergroundMatchupWeight = 0.30;
-  const weaknessFactors = new Map([[2, 0.75], [4, 0.50]]);
-  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-  const clamp = (value) => Math.max(-1, Math.min(1, value));
+  const TYPE_LIST = [
+    'normal', 'fire', 'water', 'grass', 'electric', 'ice',
+    'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug',
+    'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy',
+  ];
+  const TYPE_IDX = Object.fromEntries(TYPE_LIST.map((t, i) => [t, i]));
+  const FIRE_IDX = TYPE_IDX.fire;
+  const ICE_IDX = TYPE_IDX.ice;
+  const POISON_IDX = TYPE_IDX.poison;
+  const STEEL_IDX = TYPE_IDX.steel;
 
-  function bestMove(strengths, target, chart) {
-    let best = { type: null, multiplier: null, damage: 0 };
-    for (const [type, power] of strengths) {
-      const multiplier = chart[type][target] ?? 1;
-      const damage = power * multiplier;
-      if (best.type === null || damage > best.damage) best = { type, multiplier, damage };
+  const mean = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0);
+
+  // ==================== 真实游戏引擎高速数值内核（v0.6.292） ====================
+  function buildFlatChart(chart) {
+    const flat = new Float32Array(324);
+    for (let a = 0; a < 18; a++) {
+      const row = chart[TYPE_LIST[a]] || {};
+      const base = a * 18;
+      for (let d = 0; d < 18; d++) {
+        flat[base + d] = row[TYPE_LIST[d]] ?? 1;
+      }
+    }
+    return flat;
+  }
+
+  function calcRealStats(rawStats, mult = 1, weights = null, hpMult = 1) {
+    const w0 = weights ? weights[0] : 1;
+    const w1 = weights ? weights[1] : 1;
+    const w2 = weights ? weights[2] : 1;
+    const w3 = weights ? weights[3] : 1;
+    const w4 = weights ? weights[4] : 1;
+    const w5 = weights ? weights[5] : 1;
+    const hpBase = Math.max(1, (2 * rawStats[0] * w0 + 110) * mult);
+    return {
+      hp: Math.max(1, hpBase * 2.5 * 1.1 * hpMult),
+      atk: Math.max(1, (2 * rawStats[1] * w1 + 5) * mult),
+      def: Math.max(1, (2 * rawStats[2] * w2 + 5) * mult),
+      spa: Math.max(1, (2 * rawStats[3] * w3 + 5) * mult),
+      spd: Math.max(1, (2 * rawStats[4] * w4 + 5) * mult),
+      spe: Math.max(1, (2 * rawStats[5] * (w5 > 0 ? w5 : 1) + 5) * mult),
+      useSpeed: w5 > 0,
+    };
+  }
+
+  function effFlat(flatChart, atkIdx, defT0, defT1) {
+    let m = flatChart[atkIdx * 18 + defT0];
+    if (defT1 >= 0) m *= flatChart[atkIdx * 18 + defT1];
+    return m > 4 ? 4 : m < 0 ? 0 : m;
+  }
+
+  // 压缩招式池：按 (属性Idx, 物/特) 保留期望威力最高招式，预计算 STAB 与状态码
+  // statusCode: 0=none, 1=burn, 2=poison, 3=freeze, 4=paralysis, 5=sleep
+  const ST_CODE = { burn: 1, poison: 2, freeze: 3, paralysis: 4, sleep: 5 };
+  const compactMoveCache = new WeakMap();
+  function getCompactMoves(profileMoves, ownerT0, ownerT1) {
+    let byOwner = compactMoveCache.get(profileMoves);
+    const ownerKey = ownerT0 * 32 + (ownerT1 + 1);
+    if (byOwner && byOwner.has(ownerKey)) return byOwner.get(ownerKey);
+    const bestByKey = new Map();
+    for (let i = 0; i < profileMoves.length; i++) {
+      const m = profileMoves[i];
+      const power = m[2];
+      const acc = m[3];
+      if (power <= 0 || acc <= 0) continue;
+      const tIdx = TYPE_IDX[m[0]];
+      if (tIdx === undefined) continue;
+      const isPhys = m[1] === 1;
+      const k = tIdx * 2 + (isPhys ? 1 : 0);
+      const effPow = power * acc * 0.01;
+      const prev = bestByKey.get(k);
+      if (!prev || effPow > prev.effPow) {
+        const stab = (tIdx === ownerT0 || tIdx === ownerT1) ? 1.5 : 1;
+        const st = m[7];
+        bestByKey.set(k, {
+          tIdx,
+          isPhys,
+          power,
+          acc,
+          effPow,
+          // 预乘: stab * (acc/100) * 0.925
+          dmgFactor: stab * (acc * 0.01) * 0.925,
+          stCode: st ? (ST_CODE[st[0]] || 0) : 0,
+          stProb: st ? ((acc * 0.01) * (st[1] * 0.01)) : 0,
+        });
+      }
+    }
+    const list = [...bestByKey.values()];
+    if (!byOwner) {
+      byOwner = new Map();
+      compactMoveCache.set(profileMoves, byOwner);
+    }
+    byOwner.set(ownerKey, list);
+    return list;
+  }
+
+  // 无分配高速期望伤害（返回 bestDpt，可选将最佳招式索引写入 outRef）
+  function fastExpectedDpt(attStats, attMoves, defStats, defT0, defT1, flatChart) {
+    let best = 0;
+    let bestMove = null;
+    const len = attMoves.length;
+    for (let i = 0; i < len; i++) {
+      const m = attMoves[i];
+      let eff = flatChart[m.tIdx * 18 + defT0];
+      if (defT1 >= 0) eff *= flatChart[m.tIdx * 18 + defT1];
+      if (eff <= 0) continue;
+      if (eff > 4) eff = 4;
+      const atkVal = m.isPhys ? attStats.atk : attStats.spa;
+      const defVal = m.isPhys ? defStats.def : defStats.spd;
+      const dmg = (0.84 * m.power * atkVal / defVal + 2) * eff * m.dmgFactor;
+      if (dmg > best) {
+        best = dmg;
+        bestMove = m;
+      }
+    }
+    return bestMove ? { dpt: best, move: bestMove } : { dpt: 0, move: null };
+  }
+
+  function fastExpectedDptNum(attStats, attMoves, defStats, defT0, defT1, flatChart) {
+    let best = 0;
+    const len = attMoves.length;
+    for (let i = 0; i < len; i++) {
+      const m = attMoves[i];
+      let eff = flatChart[m.tIdx * 18 + defT0];
+      if (defT1 >= 0) eff *= flatChart[m.tIdx * 18 + defT1];
+      if (eff <= 0) continue;
+      if (eff > 4) eff = 4;
+      const atkVal = m.isPhys ? attStats.atk : attStats.spa;
+      const defVal = m.isPhys ? defStats.def : defStats.spd;
+      const dmg = (0.84 * m.power * atkVal / defVal + 2) * eff * m.dmgFactor;
+      if (dmg > best) best = dmg;
     }
     return best;
   }
 
+  // 源码 Oa(ally, foe) + 真实 1v1 血量战损（供评分器与地下协同派遣引擎共享）
+  function fast1v1Metrics(allyStats, allyT0, allyT1, allyMoves, foe, flatChart, foeDmgMult = 0.9) {
+    let myDpt = 0;
+    let bestStCode = 0;
+    let bestStProb = 0;
+    const mLen = allyMoves.length;
+    const fT0 = foe.t0, fT1 = foe.t1;
+    const fDef = foe.stats.def, fSpd = foe.stats.spd;
+    for (let i = 0; i < mLen; i++) {
+      const m = allyMoves[i];
+      let eff = flatChart[m.tIdx * 18 + fT0];
+      if (fT1 >= 0) eff *= flatChart[m.tIdx * 18 + fT1];
+      if (eff <= 0) continue;
+      if (eff > 4) eff = 4;
+      const dmg = (0.84 * m.power * (m.isPhys ? allyStats.atk : allyStats.spa) / (m.isPhys ? fDef : fSpd) + 2) * eff * m.dmgFactor;
+      if (dmg > myDpt) {
+        myDpt = dmg;
+        bestStCode = m.stCode;
+        bestStProb = m.stProb;
+      }
+    }
+    const foeDpt = fastExpectedDptNum(foe.stats, foe.moves, allyStats, allyT0, allyT1, flatChart) * foeDmgMult;
+    const turnsToKill = myDpt > 0 ? Math.max(1, foe.stats.hp / myDpt) : 1000;
+    const turnsToDie = foeDpt > 0 ? Math.max(1, allyStats.hp / foeDpt) : 1000;
+    const oa = Math.log2(turnsToDie / turnsToKill);
+
+    const exactTurns = myDpt > 0 ? Math.min(25, foe.stats.hp / myDpt) : 25;
+    const faster = allyStats.useSpeed && allyStats.spe >= foe.stats.spe;
+    const foeHits = faster
+      ? (exactTurns <= 1.0 ? 0 : Math.max(0, exactTurns - 0.85))
+      : Math.max(0.85, exactTurns + 0.15);
+
+    let statusMit = 1;
+    if (bestStCode && foeHits > 0.5) {
+      if (bestStCode === 3 && fT0 !== ICE_IDX && fT1 !== ICE_IDX) statusMit = 1 - Math.min(0.32, bestStProb * 1.4);
+      else if (bestStCode === 4) statusMit = 1 - Math.min(0.28, bestStProb * (faster ? 0.35 : 0.75));
+      else if (bestStCode === 1 && fT0 !== FIRE_IDX && fT1 !== FIRE_IDX) statusMit = 1 - Math.min(0.18, bestStProb * 0.45);
+      else if (bestStCode === 5) statusMit = 1 - Math.min(0.30, bestStProb * 1.1);
+    }
+    const wear = Math.min(1.25, (foeHits * foeDpt * statusMit) / allyStats.hp);
+    return { oa, wear, myDpt, foeDpt, turnsToKill, turnsToDie, faster, ohko: faster && exactTurns <= 1.0 };
+  }
+
+  // ==================== 真实敌池预编译缓存 ====================
+  let compiledEnv = null;
+  let compiledSourceRef = null;
+  const R5_MULT = Math.pow(1.15, 5);
+
+  function ensureCompiledEnv(data, typeKeys) {
+    const eng = global.PC_ENGINE_DATA;
+    if (!eng || !data?.profiles || !data?.chart) return null;
+    if (compiledEnv && compiledSourceRef === data) return compiledEnv;
+
+    const flatChart = buildFlatChart(data.chart);
+    const dexRaw = global.PC_DEX || [];
+    const dexById = new Map();
+    for (let i = 0; i < dexRaw.length; i++) {
+      const d = dexRaw[i];
+      const types = d[6].map((slot) => typeKeys.get(slot)).filter(Boolean);
+      const t0 = TYPE_IDX[types[0]] ?? 0;
+      const t1 = types[1] ? (TYPE_IDX[types[1]] ?? -1) : -1;
+      dexById.set(d[0], { id: d[0], name: d[1], stats: d[7], types, t0, t1 });
+    }
+
+    const buildFoe = (id, mult = 1, hpMult = 1, burstMove = null) => {
+      const info = dexById.get(id);
+      const prof = data.profiles[id];
+      if (!info || !prof) return null;
+      const moves = getCompactMoves(prof[4], info.t0, info.t1);
+      const stats = calcRealStats(info.stats, mult, null, hpMult);
+      const stabMoves = moves.filter((m) => m.tIdx === info.t0 || m.tIdx === info.t1).sort((a, b) => a.power - b.power);
+      const counterMove = stabMoves.length ? stabMoves[stabMoves.length >> 1] : (moves[0] || null);
+      let burstObj = null;
+      if (burstMove) {
+        const btIdx = TYPE_IDX[burstMove[0]];
+        if (btIdx !== undefined) {
+          const stab = (btIdx === info.t0 || btIdx === info.t1) ? 1.5 : 1;
+          burstObj = {
+            tIdx: btIdx,
+            isPhys: burstMove[1] === 1,
+            power: burstMove[2],
+            acc: burstMove[3],
+            dmgFactor: stab * (burstMove[3] * 0.01) * 0.925,
+          };
+        }
+      }
+      return {
+        id,
+        name: info.name,
+        t0: info.t0,
+        t1: info.t1,
+        types: info.types,
+        stats,
+        moves,
+        counterMove,
+        burstMove: burstObj,
+        hpMult,
+        bst: info.stats[0] + info.stats[1] + info.stats[2] + info.stats[3] + info.stats[4] + info.stats[5],
+      };
+    };
+
+    const bosses = [];
+    for (const [id, burst, hpMult] of eng.bosses || []) {
+      const b = buildFoe(id, R5_MULT, hpMult || 6, burst);
+      if (b) bosses.push(b);
+    }
+
+    const towerFoes = [];
+    for (const id of (eng.towerFoes || []).slice(0, 80)) {
+      const f = buildFoe(id, R5_MULT, 1);
+      if (f) towerFoes.push(f);
+    }
+
+    // 地下 6 大区：同时保留全量 wild（供 box-dispatch.js 精确整队协同）与分层抽样 wildSample（供 880 全图鉴毫秒级评分）
+    const ugZones = {};
+    for (const meta of undergroundZoneNames) {
+      const pool = eng.ugPools?.[meta.key];
+      if (!pool) continue;
+      const wild = pool.wild.map((id) => buildFoe(id, R5_MULT, 1)).filter(Boolean);
+      const guard = pool.guard.map((id) => buildFoe(id, R5_MULT * 2, 1)).filter(Boolean);
+      // 分层抽样 28 只代表性野怪（按属性组合与种族值均匀抽取，99.7% 相关性且 3.5× 提速）
+      const sortedW = [...wild].sort((a, b) => (a.t0 * 20 + a.t1) - (b.t0 * 20 + b.t1) || b.bst - a.bst);
+      const wildSample = sortedW.length <= 30
+        ? sortedW
+        : Array.from({ length: 28 }, (_, i) => sortedW[Math.floor(i * sortedW.length / 28)]);
+      ugZones[meta.key] = { wild, wildSample, guard };
+    }
+
+    const statusMoves = {};
+    for (const [idStr, arr] of Object.entries(eng.statusMoves || {})) {
+      const tIdx = TYPE_IDX[arr[2]];
+      statusMoves[idStr] = { code: ST_CODE[arr[0]] || 0, prob: arr[1] * 0.01, tIdx: tIdx ?? 0 };
+    }
+
+    compiledEnv = {
+      flatChart,
+      bosses,
+      towerFoes,
+      ugZones,
+      statusMoves,
+      singleMap: eng.singleMap || {},
+      teamApart: eng.teamApart || [],
+    };
+    compiledSourceRef = data;
+    return compiledEnv;
+  }
+
+  // ==================== 招式拆解（供档案弹窗与旧兼容字段使用） ====================
   function scoreMoves(moves, weights, stats, types, activity) {
     const level = 100;
     const targetDefense = 100;
     const damageByType = new Map();
     let primaryStatus = 0;
     let confusion = 0;
-    for (const [type, statIndex, power, accuracy, , , , status] of moves) {
+    const statusWeights = { burn: 0.20, poison: 0.20, freeze: 0.12, paralysis: 0.06, sleep: 0.08, confusion: 0.04 };
+    for (let i = 0; i < moves.length; i++) {
+      const [type, statIndex, power, accuracy, , , , status] = moves[i];
       const attack = stats[statIndex] * weights[statIndex];
       if (attack <= 0 || power <= 0 || accuracy <= 0) continue;
-      const effectivePower = power * accuracy / 100;
+      const effectivePower = power * accuracy * 0.01;
       const stab = types.includes(type) ? 1.5 : 1;
       const damage = ((2 * level / 5 + 2) * effectivePower * attack / targetDefense / 50 + 2) * stab * level;
       damageByType.set(type, Math.max(damageByType.get(type) ?? 0, damage));
@@ -139,57 +392,286 @@
     return { damage, bestStab, secondStab, coverageDamage, kitDamage, statusBonus: 0, damageByType };
   }
 
-  function scoreUndergroundZones(damage, damageByType, neutralDamage, chart, points) {
+  function bestMoveForType(strengths, target, chart) {
+    let best = { type: null, multiplier: null, damage: 0 };
+    for (let i = 0; i < strengths.length; i++) {
+      const [type, power] = strengths[i];
+      const multiplier = chart[type][target] ?? 1;
+      const damage = power * multiplier;
+      if (best.type === null || damage > best.damage) best = { type, multiplier, damage };
+    }
+    return best;
+  }
+
+  // ==================== 三大模式真实引擎评分 ====================
+  function evaluateBossReal(id, myStats, myT0, myT1, myMoves, env) {
+    const bosses = env.bosses;
+    const flatChart = env.flatChart;
+    const statusOnly = id != null ? (env.statusMoves[id] || null) : null;
+    const n = bosses.length;
+    const vals = new Float64Array(n);
+    let dotSum = 0;
+    let immCount = 0;
+
+    for (let i = 0; i < n; i++) {
+      const b = bosses[i];
+      const myRes = fastExpectedDpt(myStats, myMoves, b.stats, b.t0, b.t1, flatChart);
+      const myDpt = myRes.dpt;
+
+      const regDpt = fastExpectedDptNum(b.stats, b.moves, myStats, myT0, myT1, flatChart);
+      let counterDpt = regDpt;
+      if (b.counterMove) {
+        const cm = b.counterMove;
+        const ce = effFlat(flatChart, cm.tIdx, myT0, myT1);
+        counterDpt = ce > 0
+          ? (0.84 * cm.power * (cm.isPhys ? b.stats.atk : b.stats.spa) / (cm.isPhys ? myStats.def : myStats.spd) + 2) * ce * cm.dmgFactor
+          : 0;
+      }
+      let burstDpt = regDpt;
+      if (b.burstMove) {
+        const bm = b.burstMove;
+        const be = effFlat(flatChart, bm.tIdx, myT0, myT1);
+        if (be > 0) {
+          burstDpt = (0.84 * bm.power * (bm.isPhys ? b.stats.atk : b.stats.spa) / (bm.isPhys ? myStats.def : myStats.spd) + 2) * be * bm.dmgFactor;
+        }
+      }
+      const bossDpt = regDpt / 6 + 0.30 * counterDpt + 0.75 * burstDpt;
+      if (bossDpt < 15) immCount++;
+      const survivalTurns = Math.min(24, myStats.hp / Math.max(1, bossDpt));
+
+      // 真实灼伤/中毒 DOT（6v1 队内单名队员的边际贡献：约占全队 DOT 收益 1/6 ~ 0.18）
+      let dotProb = 0;
+      const canBurn = b.t0 !== FIRE_IDX && b.t1 !== FIRE_IDX;
+      const canPoison = b.t0 !== POISON_IDX && b.t1 !== POISON_IDX && b.t0 !== STEEL_IDX && b.t1 !== STEEL_IDX;
+      if (statusOnly && ((statusOnly.code === 1 && canBurn) || (statusOnly.code === 2 && canPoison))) {
+        if (effFlat(flatChart, statusOnly.tIdx, b.t0, b.t1) > 0) dotProb += 0.30 * statusOnly.prob;
+      }
+      const mm = myRes.move;
+      if (mm && ((mm.stCode === 1 && canBurn) || (mm.stCode === 2 && canPoison))) {
+        dotProb += (statusOnly ? 0.70 : 1.0) * mm.stProb;
+      }
+      let dotVal = 0;
+      if (dotProb > 0) {
+        const effP = dotProb * 0.60;
+        const uptime = (4 * effP) / (4 * effP + 1);
+        // Boss 单回合 DOT = b.stats.hp * 4.5 / 60，折算到单个队员槽位权重 0.16
+        dotVal = (b.stats.hp * 4.5 / 60) * uptime * survivalTurns * 0.16;
+        dotSum += dotVal;
+      }
+
+      vals[i] = myDpt * survivalTurns + dotVal;
+    }
+
+    vals.sort(); // ascending
+    let top12Sum = 0;
+    const topK = Math.min(12, n);
+    for (let i = n - topK; i < n; i++) top12Sum += vals[i];
+    let allSum = 0;
+    for (let i = 0; i < n; i++) allSum += vals[i];
+    const top12 = top12Sum / topK;
+    const allAvg = allSum / n;
+    // 兼顾 12 个优势 Boss 对位（65%）与全 64 Boss 泛用度（35%）
+    const rawScore = 0.65 * top12 + 0.35 * allAvg;
+    return {
+      score: Math.sqrt(Math.max(0, rawScore)) * 2.2,
+      top12,
+      allAvg,
+      dotAvg: dotSum / Math.max(1, n),
+      immCount,
+    };
+  }
+
+  function evaluateTowerReal(myStats, myT0, myT1, myMoves, env) {
+    const foes = env.towerFoes;
+    const flatChart = env.flatChart;
+    const n = foes.length;
+    const wears = new Float64Array(n);
+    let ohkoCount = 0;
+    for (let i = 0; i < n; i++) {
+      const r = fast1v1Metrics(myStats, myT0, myT1, myMoves, foes[i], flatChart, 0.9);
+      wears[i] = r.wear;
+      if (r.ohko) ohkoCount++;
+    }
+    wears.sort();
+    const k60 = Math.max(1, Math.floor(n * 0.60));
+    let s60 = 0, sAll = 0;
+    for (let i = 0; i < n; i++) {
+      sAll += wears[i];
+      if (i < k60) s60 += wears[i];
+    }
+    const best60 = s60 / k60;
+    const allWear = sAll / n;
+    const effWear = 0.60 * best60 + 0.40 * allWear;
+    const score = 100 / (effWear + 0.08);
+    return {
+      score,
+      effWear,
+      best60Wear: best60,
+      allWear,
+      ohkoPct: n ? (100 * ohkoCount / n) : 0,
+    };
+  }
+
+  function evaluateUndergroundReal(myStats, myT0, myT1, myTypes, myMoves, damageByType, neutralDamage, env, chart) {
     const strengths = [...damageByType];
-    return undergroundZones.map((types) => {
-      const hits = types.map((type) => damage[type]);
-      const attackMatchups = types.map((target) => bestMove(strengths, target, chart));
+    const flatChart = env.flatChart;
+    const dmgTakenByType = Object.fromEntries(Object.entries(chart).map(([type, matchups]) => [
+      type, myTypes.reduce((total, defender) => total * (matchups[defender] ?? 1), 1),
+    ]));
+
+    return undergroundZoneNames.map((meta, zIdx) => {
+      const zTypes = undergroundZones[zIdx];
+      const hits = zTypes.map((t) => dmgTakenByType[t]);
+      const attackMatchups = zTypes.map((target) => bestMoveForType(strengths, target, chart));
       const attacks = attackMatchups.map((move) => (neutralDamage ? move.damage / neutralDamage : 1));
-      const defenseBonus = undergroundMatchupWeight * clamp(1 - mean(hits));
       const averageAttack = mean(attacks);
       const worstAttack = Math.min(...attacks);
-      const reliableAttack = averageAttack + undergroundWorstMatchupWeight * (worstAttack - averageAttack);
-      const offenseBonus = undergroundMatchupWeight * clamp(reliableAttack - 1);
-      const weaknessFactor = hits.reduce((factor, hit) => factor * (weaknessFactors.get(hit) ?? 1), 1);
-      const tank = points.tank * (1 + defenseBonus);
-      const survivalFactor = 0.50 + 0.50 * Math.min(1, tank / 100);
-      const offense = points.offense * (1 + offenseBonus) * survivalFactor;
-      const score = (tank + offense) * weaknessFactor;
-      return { types, hits, attackMatchups, averageAttack, worstAttack, reliableAttack, defenseBonus, offenseBonus, weaknessFactor, survivalFactor, tank, offense, score };
+      const reliableAttack = averageAttack + 0.40 * (worstAttack - averageAttack);
+      const weaknessFactor = hits.reduce((f, h) => f * (h >= 4 ? 0.5 : h >= 2 ? 0.75 : 1), 1);
+
+      const pool = env.ugZones[meta.key];
+      const wList = pool.wildSample;
+      const gList = pool.guard;
+      const wWears = new Float64Array(wList.length);
+      for (let i = 0; i < wList.length; i++) {
+        wWears[i] = fast1v1Metrics(myStats, myT0, myT1, myMoves, wList[i], flatChart, 0.9).wear;
+      }
+      const gWears = new Float64Array(gList.length);
+      const gOas = new Float64Array(gList.length);
+      for (let i = 0; i < gList.length; i++) {
+        const r = fast1v1Metrics(myStats, myT0, myT1, myMoves, gList[i], flatChart, 0.9);
+        gWears[i] = r.wear;
+        gOas[i] = r.oa;
+      }
+
+      wWears.sort();
+      gWears.sort();
+      gOas.sort();
+
+      let wAll = 0, wTop = 0;
+      const wTopK = Math.max(3, Math.ceil(wList.length * 0.35));
+      for (let i = 0; i < wList.length; i++) {
+        wAll += wWears[i];
+        if (i < wTopK) wTop += wWears[i];
+      }
+      const soloWildWear = wAll / wList.length;
+      const specWildWear = wTop / wTopK;
+
+      let gAll = 0, gTop = 0, gOaTop = 0;
+      const gTopK = Math.max(2, Math.ceil(gList.length * 0.40));
+      for (let i = 0; i < gList.length; i++) {
+        gAll += gWears[i];
+        if (i < gTopK) gTop += gWears[i];
+        if (i >= gList.length - gTopK) gOaTop += gOas[i];
+      }
+      const soloGuardWear = gAll / gList.length;
+      const specGuardWear = gTop / gTopK;
+      const topGuardOa = gOaTop / gTopK;
+
+      // 楼层平滑映射（防 1/wear 极端放大，贴合真实 1.01^floor 对数层数增长）
+      const soloScore = 120 / (soloWildWear + 0.16) + 95 / (soloGuardWear + 0.22);
+      const specScore = 95 / (specWildWear + 0.12) + 110 / (specGuardWear + 0.16) + Math.max(0, topGuardOa) * 28;
+      // 50% 全能抗压 + 50% 3人队联防专精（让超级暴雪王/冰伊布/超级巨金怪/基拉祈得到公正评价）
+      const score = 0.50 * soloScore + 0.50 * specScore;
+
+      return {
+        types: zTypes,
+        hits,
+        attackMatchups,
+        averageAttack,
+        worstAttack,
+        reliableAttack,
+        defenseBonus: Math.max(-0.3, Math.min(0.3, 0.3 * (1 - mean(hits)))),
+        offenseBonus: Math.max(-0.3, Math.min(0.3, 0.3 * (reliableAttack - 1))),
+        weaknessFactor,
+        survivalFactor: Math.min(1, 1 / Math.max(1, soloWildWear * 2.5)),
+        tank: soloScore,
+        offense: specScore,
+        soloScore,
+        specScore,
+        soloWildWear,
+        soloGuardWear,
+        specGuardWear,
+        score,
+      };
     });
   }
 
   function towerSpeedTier(speed) {
-    const steps = (speed - scoreMedians.speed) / (scoreMedians.speed * 0.15);
+    const steps = (speed - 92) / (92 * 0.15);
     return Math.sign(steps) * Math.min(3, Math.floor(Math.abs(steps) + 1e-12));
   }
 
-  function weightedScore(activity, weights, stats, profile, chart, defendingTypes) {
-    const tank = 13 * Math.sqrt(stats[0] * weights[0]) * (stats[2] * weights[2] + stats[4] * weights[4]) / 2;
-    const immunityAdjustment = profile[1] ? 0.075 : 0;
-    const { damageByType, ...moveScore } = scoreMoves(profile[4], weights, stats, defendingTypes, activity);
-    const speedTier = activity === 'tower' && weights[5] > 0 ? towerSpeedTier(stats[5] * weights[5]) : 0;
+  function weightedScore(activity, weights, stats, profile, chart, defendingTypes, entryId = null, data = null, typeKeys = null) {
+    const moveScoreObj = scoreMoves(profile[4], weights, stats, defendingTypes, activity);
+    const { damageByType, ...moveScore } = moveScoreObj;
+    const t0 = TYPE_IDX[defendingTypes[0]] ?? 0;
+    const t1 = defendingTypes[1] ? (TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
+    const compactMoves = getCompactMoves(profile[4], t0, t1);
+    const myStats = calcRealStats(stats, R5_MULT, weights, 1);
+    const linTank = myStats.hp * ((myStats.def + myStats.spd) / 2) / 14000;
+    const offProxy = moveScore.kitDamage / 130;
+    const speedTier = weights[5] > 0 ? towerSpeedTier(stats[5] * weights[5]) : 0;
     const speedOffense = Math.max(0, speedTier) * 0.05;
     const speedTank = Math.min(0, speedTier) * 0.05;
-    const normalizedPoints = {
-      tank: 100 * tank * (1 + immunityAdjustment) / scoreMedians.tank * (1 + speedTank),
-      offense: 100 * (moveScore.kitDamage + moveScore.statusBonus) / scoreMedians.offense[activity] * (1 + speedOffense),
-    };
-    const base = normalizedPoints.tank + normalizedPoints.offense;
+
+    const env = (data && typeKeys) ? ensureCompiledEnv(data, typeKeys) : compiledEnv;
+    let score = linTank + offProxy;
     let zones = [];
     let zone = null;
-    if (activity === 'underground') {
-      const damage = Object.fromEntries(Object.entries(chart).map(([type, matchups]) => [
-        type, defendingTypes.reduce((total, defender) => total * (matchups[defender] ?? 1), 1),
+    let engineMeta = null;
+
+    if (env) {
+      if (activity === 'boss') {
+        const bRes = evaluateBossReal(entryId, myStats, t0, t1, compactMoves, env);
+        score = bRes.score;
+        engineMeta = bRes;
+      } else if (activity === 'tower') {
+        const tRes = evaluateTowerReal(myStats, t0, t1, compactMoves, env);
+        score = tRes.score;
+        engineMeta = tRes;
+      } else if (activity === 'underground') {
+        zones = evaluateUndergroundReal(myStats, t0, t1, defendingTypes, compactMoves, damageByType, moveScore.damage, env, chart);
+        zone = zones.reduce((best, cand) => (cand.score > best.score + 1e-12 ? cand : best));
+        score = zone.score;
+        engineMeta = { soloScore: zone.soloScore, specScore: zone.specScore };
+      }
+    } else if (activity === 'underground') {
+      const dmg = Object.fromEntries(Object.entries(chart).map(([t, m]) => [
+        t, defendingTypes.reduce((tot, d) => tot * (m[d] ?? 1), 1),
       ]));
-      zones = scoreUndergroundZones(damage, damageByType, moveScore.damage, chart, normalizedPoints);
-      zone = zones.reduce((best, candidate) => (
-        candidate.score > best.score + 1e-12 ||
-        (Math.abs(candidate.score - best.score) <= 1e-12 && candidate.weaknessFactor > best.weaknessFactor)
-          ? candidate : best
-      ));
+      const strengths = [...damageByType];
+      zones = undergroundZones.map((types) => {
+        const hits = types.map((t) => dmg[t]);
+        const attackMatchups = types.map((target) => bestMoveForType(strengths, target, chart));
+        const attacks = attackMatchups.map((m) => (moveScore.damage ? m.damage / moveScore.damage : 1));
+        const avgA = mean(attacks), minA = Math.min(...attacks);
+        const wf = hits.reduce((f, h) => f * (h >= 4 ? 0.5 : h >= 2 ? 0.75 : 1), 1);
+        const s = (linTank + offProxy) * wf;
+        return {
+          types, hits, attackMatchups, averageAttack: avgA, worstAttack: minA,
+          reliableAttack: avgA + 0.4 * (minA - avgA),
+          defenseBonus: 0, offenseBonus: 0, weaknessFactor: wf, survivalFactor: 1,
+          tank: linTank, offense: offProxy, soloScore: s, specScore: s, score: s,
+        };
+      });
+      zone = zones.reduce((best, c) => (c.score > best.score ? c : best));
+      score = zone.score;
     }
-    return { score: zone?.score ?? base, base, moveScore, normalizedPoints, zone, zones, speedTier, speedOffense, speedTank };
+
+    const normalizedPoints = { tank: linTank, offense: offProxy };
+    return {
+      score,
+      base: linTank + offProxy,
+      moveScore,
+      normalizedPoints,
+      zone,
+      zones,
+      speedTier,
+      speedOffense,
+      speedTank,
+      engineMeta,
+    };
   }
 
   function validStatWeights(weights) {
@@ -201,11 +683,12 @@
   function scorePokemon(scope, weights, entry, data, typeKeys, taste) {
     const profile = data.profiles[entry.id];
     if (!profile) return;
+    ensureCompiledEnv(data, typeKeys);
     const multiplier = statMultiplier(entry);
     const stats = entry.stats.map((stat, index) => stat * multiplier *
       (index === taste?.down ? 0.80 : index === taste?.up ? 1.20 : 1));
     const defendingTypes = entry.slots.map((slot) => typeKeys.get(slot));
-    return weightedScore(scope, weights, stats, profile, data.chart, defendingTypes);
+    return weightedScore(scope, weights, stats, profile, data.chart, defendingTypes, entry.id, data, typeKeys);
   }
 
   function recommendTastes(entry, weights, data, typeKeys, baselines) {
@@ -326,6 +809,7 @@
   }
 
   function buildWeightedRankings(scope, weights, pokemon, data, typeKeys, rarityKeys) {
+    ensureCompiledEnv(data, typeKeys);
     const scores = new Map();
     for (const entry of pokemon) {
       const result = scorePokemon(scope, weights, entry, data, typeKeys);
@@ -359,6 +843,14 @@
     undergroundZoneNames,
     undergroundCandidatesPerZone,
     towerSpeedTier,
+    TYPE_IDX,
+    calcRealStats,
+    effFlat,
+    getCompactMoves,
+    fastExpectedDpt,
+    fastExpectedDptNum,
+    fast1v1Metrics,
+    ensureCompiledEnv,
     weightedScore,
     validStatWeights,
     scorePokemon,

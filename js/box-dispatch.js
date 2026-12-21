@@ -1,11 +1,13 @@
 'use strict';
 
-// 💻 宝可梦电脑 + 🤖 地下探险智能派遣引擎（v0.6.0 离线持久化）
-// 严格遵循 PokéCatch v0.6.0 规则：
+// 💻 宝可梦电脑 + 🤖 地下探险协同派遣引擎 v2（基于 v0.6.292 源码实机 autoSwitch 模型）
+// 严格遵循 PokéCatch v0.6.292 源码规则：
 // - 全员（含传说、洛托姆、超级进化）可分别拥有 1 只普通个体(n) + 1 只异色个体(s)，Rank(★0–★5) 独立养成
 // - 异色加成按所属地区异色图鉴完成度计算：每满 10% +2%，最高 +20%（×1.00 ~ ×1.20）
-// - 属性倍率：普通 = 1.15^rank；异色 = shinyBonus(region) × 1.15^rank
-// - 地下探险联合派遣自动遵守「每支队伍最多 1 只超级宝可梦」规则
+// - 严格校验源码硬规则：每队最多 1 只超级、TEAM_APART（莱希拉姆↔焰白/捷克罗姆↔暗黑互斥）、single 多形态唯一
+// - 3 人小队协同模型：复现源码 autoSwitch Oa(ally, foe) 选人换人逻辑 + 3 血条负载均衡 + 2× 神奥守卫池验算
+// - 默认软优先拆分同物种（仅当收益确实更高时允许同队），亦支持勾选「严禁同物种同队」
+// - 内置实机引擎蒙特卡洛模拟器（毫秒级估算每队预期推进层数与高危守卫预警）
 (function () {
   const app = window.PCApp;
   const scoring = window.PCScoring;
@@ -32,6 +34,7 @@
   const scoringTypes = new Map(TYPES.map(({ id, key }) => [id, key]));
   const num1 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
   const num2 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+  const R5_MULT = Math.pow(1.15, 5);
 
   const ZONES = [
     { idx: 0, key: 'volcanic', name: '火山区', en: 'Volcanic', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'] },
@@ -43,7 +46,7 @@
   ];
   const zoneByKey = new Map(ZONES.map((z) => [z.key, z]));
 
-  // v0.6.251 Rank 5 地下模拟榜快速查询表（含综合 / 无传说 / 超级进化三行榜）
+  // v0.6.251 Rank 5 地下模拟榜参考标签（仅作卡片辅助角标展示，不再扭曲核心引擎算法）
   const simMap = new Map();
   const activeSimZones = guides?.undergroundGuideRank5?.zones || guides?.undergroundGuide?.zones || [];
   for (const z of activeSimZones) {
@@ -58,12 +61,10 @@
     simMap.set(z.key, m);
   }
 
-  // v0.6.0 已解禁传说与超级进化异色形态，全部宝可梦均支持独立普通/异色录入
   function canHaveShiny(entry) {
     return Boolean(entry);
   }
 
-  // 获取宝可梦所属地区（超级进化与特殊形态归属本体世代）
   function getRegionGen(entry) {
     if (!entry) return 1;
     const base = entry.baseId ? pokemonById.get(entry.baseId) : null;
@@ -71,13 +72,12 @@
     return Math.max(1, Math.min(6, g || 1));
   }
 
-  // 各地区异色图鉴完成度（0..100，默认 50% 即 +10%）
   let shinyDexPct = [50, 50, 50, 50, 50, 50];
 
   function getShinyBonusFactor(entry) {
     const pct = shinyDexPct[getRegionGen(entry) - 1] ?? 50;
     const steps = Math.max(0, Math.min(10, Math.floor(pct / 10)));
-    return 1 + steps * 0.02; // 1.00 .. 1.20
+    return 1 + steps * 0.02;
   }
 
   function saveShinyDex() {
@@ -90,18 +90,19 @@
   }
 
   // ==================== 状态与持久化 ====================
-  // box: { [id]: { n?: { rank: 0..5 }, s?: { rank: 0..5 } } }
   let box = {};
-  let boxView = 'owned'; // 'owned' | 'quick'
+  let boxView = 'owned';
   let boxLimit = 60;
 
   let bayConfigs = ['flooded', 'volcanic', 'crystal', 'tunnels'];
-  let dispatchView = 'bays'; // 'bays' | 'all6'
+  let dispatchView = 'bays';
   let teamSize = 3;
-  let useSimBoost = true;
-  const excludedUnitKeys = new Set(); // 精确到单个个体："id:n" 或 "id:s"
-  const excludeHistory = []; // 每次排除的 unitKey 列表，支持逐步撤销
-  let currentDispatchedKeys = []; // 当前已规划出的全部探险位个体 unitKey
+  let strictNoDupSpecies = false; // 默认 false = 软优先拆分同物种
+  let deepSimRuns = 16; // 默认 16 轮确定性快速验算，点击深度验算切 60 轮
+  const excludedUnitKeys = new Set();
+  const excludeHistory = [];
+  let currentDispatchedKeys = [];
+  let lastComputedTeams = [];
 
   function excludeUnits(keys, toastMsg) {
     const added = [];
@@ -113,6 +114,7 @@
     }
     if (!added.length) return;
     excludeHistory.push(added);
+    deepSimRuns = 16;
     renderDispatchPanel();
     if (toastMsg) showToast(toastMsg);
   }
@@ -126,13 +128,10 @@
       if (!entry || !v || typeof v !== 'object') continue;
       const allowS = canHaveShiny(entry);
       const rec = {};
-
-      // 新格式：{ n?: {rank}, s?: {rank} }
       if ('n' in v || 's' in v) {
         if (v.n && typeof v.n === 'object') rec.n = { rank: clampRank(v.n.rank) };
         if (allowS && v.s && typeof v.s === 'object') rec.s = { rank: clampRank(v.s.rank) };
       } else {
-        // 兼容旧版 v1 格式：{ rank, shiny, qty }
         const r = clampRank(v.rank);
         if (v.shiny && allowS) rec.s = { rank: r };
         else rec.n = { rank: r };
@@ -163,7 +162,7 @@
           bayConfigs = parsed.bays.map((k) => (k === '' || zoneByKey.has(k) ? k : ''));
         }
         if ([1, 2, 3].includes(parsed.teamSize)) teamSize = parsed.teamSize;
-        if (typeof parsed.useSimBoost === 'boolean') useSimBoost = parsed.useSimBoost;
+        if (typeof parsed.strictNoDupSpecies === 'boolean') strictNoDupSpecies = parsed.strictNoDupSpecies;
       }
     } catch {}
     try {
@@ -187,57 +186,66 @@
       localStorage.setItem(BAY_STORAGE_KEY, JSON.stringify({
         bays: bayConfigs,
         teamSize,
-        useSimBoost,
+        strictNoDupSpecies,
       }));
     } catch {}
   }
 
-  // ==================== 真实战力计算引擎 ====================
+  // ==================== 真实引擎单卡评估与对位向量缓存 ====================
   function getMultiplier(rank, shiny, entry = null) {
     const sFactor = shiny ? (entry ? getShinyBonusFactor(entry) : 1.10) : 1.00;
     return sFactor * Math.pow(1.15, rank);
   }
 
-  let baseReferenceScore = 0;
-  function computeReferenceScore() {
-    let best = 0;
-    const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
-    for (const entry of pokemon) {
-      const profile = weightData.profiles[entry.id];
-      if (!profile) continue;
-      const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
-      const res = scoring.weightedScore('underground', weights, entry.stats, profile, weightData.chart, defendingTypes);
-      if (res.score > best) best = res.score;
-    }
-    baseReferenceScore = best || 200;
+  function getEnv() {
+    return scoring.ensureCompiledEnv(weightData, scoringTypes);
   }
 
-  function evaluatePokemonForUnderground(entry, rank = 0, shiny = false, applySim = true) {
+  let baseReferenceScore = 400;
+  function computeReferenceScore() {
+    const env = getEnv();
+    const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
+    let best = 0;
+    // 用原始盖欧卡(73821)与焰白酋雷姆(64602)等基准快速校准 100 分参考线
+    for (const id of [73821, 382, 64602, 64601, 73831, 483]) {
+      const entry = pokemonById.get(id);
+      const profile = weightData.profiles[id];
+      if (!entry || !profile) continue;
+      const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
+      const res = scoring.weightedScore('underground', weights, entry.stats, profile, weightData.chart, defendingTypes, id, weightData, scoringTypes);
+      if (res.score > best) best = res.score;
+    }
+    baseReferenceScore = best || 400;
+    return env;
+  }
+
+  function evaluatePokemonForUnderground(entry, rank = 0, shiny = false) {
     const profile = weightData.profiles[entry.id];
     if (!profile) return null;
     const isShiny = Boolean(shiny && canHaveShiny(entry));
     const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
     const mult = getMultiplier(rank, isShiny, entry);
-    const realStats = entry.stats.map((s) => s * mult);
     const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
-    const res = scoring.weightedScore('underground', weights, realStats, profile, weightData.chart, defendingTypes);
+    const t0 = scoring.TYPE_IDX[defendingTypes[0]] ?? 0;
+    const t1 = defendingTypes[1] ? (scoring.TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
+    const moves = scoring.getCompactMoves(profile[4], t0, t1);
+    const realStats = scoring.calcRealStats(entry.stats, mult, weights, 1);
+
+    // 复用 scoring.js v2 真实敌池单卡评分（用于电脑卡片展示与六区榜）
+    const scaledBaseStats = entry.stats.map((s) => s * (mult / R5_MULT));
+    const res = scoring.weightedScore('underground', weights, scaledBaseStats, profile, weightData.chart, defendingTypes, entry.id, weightData, scoringTypes);
 
     const zones = ZONES.map((z) => {
       const zRes = res.zones[z.idx];
-      let power = baseReferenceScore > 0 ? (100 * zRes.score / baseReferenceScore) : zRes.score;
+      const power = baseReferenceScore > 0 ? (100 * zRes.score / baseReferenceScore) : zRes.score;
       const sim = simMap.get(z.key)?.get(entry.id) || null;
-      if (applySim && sim) {
-        // Rank 5 满阶模拟榜（约 179–315 层）与 Rank 0 榜兼容校准
-        const delta = sim.fl >= 150
-          ? Math.max(-0.12, Math.min(0.22, (sim.fl - 210) * 0.0022))
-          : Math.max(-0.15, Math.min(0.22, (sim.fl - 100) * 0.012));
-        power *= (1 + delta);
-      }
       return {
         zoneKey: z.key,
         zoneIdx: z.idx,
         power,
         rawScore: zRes.score,
+        soloScore: zRes.soloScore ?? zRes.score,
+        specScore: zRes.specScore ?? zRes.score,
         weaknessFactor: zRes.weaknessFactor,
         sim,
       };
@@ -247,19 +255,26 @@
     const avgPower = zones.reduce((s, z) => s + z.power, 0) / zones.length;
     return {
       entry,
+      id: entry.id,
+      speciesId: entry.baseId ?? entry.id,
       rank,
       shiny: isShiny,
       variant: isShiny ? 's' : 'n',
       unitKey: `${entry.id}:${isShiny ? 's' : 'n'}`,
       mult,
+      t0,
+      t1,
+      types: defendingTypes,
+      moves,
+      realStats,
       zones,
       bestZone,
       avgPower,
+      matchups: {},
     };
   }
 
-  // 展开电脑中全部独立可派遣个体（普通个体与异色个体各自独立）
-  function getAllOwnedUnits(applySim = true, ignoreExcluded = false) {
+  function getAllOwnedUnits(ignoreExcluded = false) {
     const units = [];
     for (const [idStr, rec] of Object.entries(box)) {
       const id = Number(idStr);
@@ -268,14 +283,14 @@
       if (rec.n) {
         const key = `${id}:n`;
         if (ignoreExcluded || !excludedUnitKeys.has(key)) {
-          const ev = evaluatePokemonForUnderground(entry, rec.n.rank, false, applySim);
+          const ev = evaluatePokemonForUnderground(entry, rec.n.rank, false);
           if (ev) units.push(ev);
         }
       }
       if (rec.s && canHaveShiny(entry)) {
         const key = `${id}:s`;
         if (ignoreExcluded || !excludedUnitKeys.has(key)) {
-          const ev = evaluatePokemonForUnderground(entry, rec.s.rank, true, applySim);
+          const ev = evaluatePokemonForUnderground(entry, rec.s.rank, true);
           if (ev) units.push(ev);
         }
       }
@@ -283,131 +298,504 @@
     return units;
   }
 
-  // ==================== 矩形匈牙利算法（多探险位全局最优联合分配） ====================
-  function solveAssignment(slotCount, candidateCount, costFn) {
-    const u = Array(slotCount + 1).fill(0);
-    const v = Array(candidateCount + 1).fill(0);
-    const p = Array(candidateCount + 1).fill(0);
-    const way = Array(candidateCount + 1).fill(0);
-    for (let i = 1; i <= slotCount; i++) {
-      p[0] = i;
-      let j0 = 0;
-      const minv = Array(candidateCount + 1).fill(Infinity);
-      const used = Array(candidateCount + 1).fill(false);
-      do {
-        used[j0] = true;
-        const i0 = p[j0];
-        let delta = Infinity;
-        let j1 = 0;
-        for (let j = 1; j <= candidateCount; j++) {
-          if (used[j]) continue;
-          const cur = costFn(i0 - 1, j - 1) - u[i0] - v[j];
-          if (cur < minv[j]) {
-            minv[j] = cur;
-            way[j] = j0;
-          }
-          if (minv[j] < delta) {
-            delta = minv[j];
-            j1 = j;
-          }
+  // 为指定活跃区域预计算每个个体的完整 wild + 2×guard 对位向量（供 autoSwitch 协同与蒙特卡洛共用）
+  function attachZoneMatchups(units, zoneKeys) {
+    const env = getEnv();
+    if (!env) return;
+    const flatChart = env.flatChart;
+    for (const zk of zoneKeys) {
+      const pool = env.ugZones[zk];
+      if (!pool) continue;
+      const W = pool.wild.length;
+      const G = pool.guard.length;
+      for (let uIdx = 0; uIdx < units.length; uIdx++) {
+        const u = units[uIdx];
+        if (u.matchups[zk]) continue;
+        const wOa = new Float32Array(W);
+        const wWear = new Float32Array(W);
+        for (let i = 0; i < W; i++) {
+          const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool.wild[i], flatChart, 0.9);
+          wOa[i] = m.oa;
+          wWear[i] = m.wear;
         }
-        for (let j = 0; j <= candidateCount; j++) {
-          if (used[j]) {
-            u[p[j]] += delta;
-            v[j] -= delta;
-          } else {
-            minv[j] -= delta;
-          }
+        const gOa = new Float32Array(G);
+        const gWear = new Float32Array(G);
+        for (let j = 0; j < G; j++) {
+          const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool.guard[j], flatChart, 0.9);
+          gOa[j] = m.oa;
+          gWear[j] = m.wear;
         }
-        j0 = j1;
-      } while (p[j0] !== 0);
-      do {
-        const j1 = way[j0];
-        p[j0] = p[j1];
-        j0 = j1;
-      } while (j0 !== 0);
+        u.matchups[zk] = { wOa, wWear, gOa, gWear };
+      }
     }
-    const result = Array(slotCount).fill(-1);
-    for (let j = 1; j <= candidateCount; j++) {
-      if (p[j] > 0) result[p[j] - 1] = j - 1;
-    }
-    return result;
   }
 
-  function computeOptimalDispatch(activeZoneKeys, perBayCount = 3, applySim = true) {
-    const units = getAllOwnedUnits(applySim, false);
-    const slots = [];
-    activeZoneKeys.forEach((zk, bayPos) => {
-      const zIdx = zoneByKey.get(zk).idx;
-      for (let s = 0; s < perBayCount; s++) slots.push({ bayPos, zoneKey: zk, zoneIdx: zIdx });
-    });
+  // ==================== 源码硬规则校验（v0.6.292 TEAM_APART + single + 1 Mega） ====================
+  function isTeamApartConflict(idA, idB, env) {
+    const pairs = env?.teamApart || [[643, [64602]], [644, [64601]]];
+    for (let i = 0; i < pairs.length; i++) {
+      const [a, list] = pairs[i];
+      if ((idA === a && list.includes(idB)) || (idB === a && list.includes(idA))) return true;
+    }
+    return false;
+  }
 
-    const teams = activeZoneKeys.map((zk) => ({ zoneKey: zk, picks: [], totalPower: 0 }));
-    if (!slots.length || !units.length) return { teams, unitCount: units.length, slotCount: slots.length };
+  function isValidTeam(teamUnits, env, noDupSpecies = false) {
+    let megaCount = 0;
+    const singles = new Set();
+    const species = noDupSpecies ? new Set() : null;
+    const singleMap = env?.singleMap || {};
+    for (let i = 0; i < teamUnits.length; i++) {
+      const u = teamUnits[i];
+      if (u.entry.isMega) {
+        megaCount++;
+        if (megaCount > 1) return false;
+      }
+      const sg = singleMap[u.id];
+      if (sg) {
+        if (singles.has(sg)) return false;
+        singles.add(sg);
+      }
+      if (species) {
+        if (species.has(u.speciesId)) return false;
+        species.add(u.speciesId);
+      }
+      for (let j = 0; j < i; j++) {
+        if (isTeamApartConflict(u.id, teamUnits[j].id, env)) return false;
+      }
+    }
+    return true;
+  }
 
-    // 迭代求解：先全局最优分配；若某支探险队包含 >=2 只超级宝可梦，则该队只允许保留最强的 1 只超级，其余超级在该队内禁止并重跑全局最优分配
-    const forbidden = new Set(); // `${bayPos}:${unitKey}`
-    const candCount = Math.max(units.length, slots.length);
-    let assignment = [];
+  // ==================== 3 人小队 autoSwitch 协同评分引擎 ====================
+  function evalTeamSynergy(team, zoneKey, env, softDupPenalty = 0.025) {
+    const k = team.length;
+    if (!k) return { score: 0, wildWear: 1, guardWear: 1, shares: [], guardShares: [] };
+    const pool = env.ugZones[zoneKey];
+    const W = pool.wild.length;
+    const G = pool.guard.length;
+    const loadW = new Float64Array(k);
+    const fightsW = new Int32Array(k);
+    const fightsG = new Int32Array(k);
+    let sumBestW = 0, sumSecW = 0, dangerW = 0;
 
-    for (let iter = 0; iter < 12; iter++) {
-      assignment = solveAssignment(slots.length, candCount, (slotIdx, candIdx) => {
-        if (candIdx >= units.length) return 0;
-        const slot = slots[slotIdx];
-        const unit = units[candIdx];
-        if (forbidden.has(`${slot.bayPos}:${unit.unitKey}`)) return 1e6;
-        return -unit.zones[slot.zoneIdx].power;
-      });
+    for (let i = 0; i < W; i++) {
+      let bIdx = 0, bOa = -1e9, sIdx = -1, sOa = -1e9;
+      for (let m = 0; m < k; m++) {
+        const oa = team[m].matchups[zoneKey].wOa[i];
+        if (oa > bOa) { sOa = bOa; sIdx = bIdx; bOa = oa; bIdx = m; }
+        else if (oa > sOa) { sOa = oa; sIdx = m; }
+      }
+      const bw = team[bIdx].matchups[zoneKey].wWear[i];
+      const sw = sIdx >= 0 ? team[sIdx].matchups[zoneKey].wWear[i] : bw;
+      loadW[bIdx] += bw;
+      fightsW[bIdx]++;
+      sumBestW += bw;
+      sumSecW += sw;
+      if (bw > 0.35) dangerW += (bw - 0.35);
+    }
+    const avgBestW = sumBestW / W;
+    const avgSecW = sumSecW / W;
+    const avgDangerW = dangerW / W;
+    let maxLoadW = 0;
+    for (let m = 0; m < k; m++) if (loadW[m] > maxLoadW) maxLoadW = loadW[m];
+    const bottleneckW = maxLoadW / W;
 
-      const bayMegas = activeZoneKeys.map(() => []);
-      assignment.forEach((candIdx, slotIdx) => {
-        if (candIdx < 0 || candIdx >= units.length) return;
-        const slot = slots[slotIdx];
-        const unit = units[candIdx];
-        if (forbidden.has(`${slot.bayPos}:${unit.unitKey}`)) return;
-        if (unit.entry.isMega) {
-          bayMegas[slot.bayPos].push({ unit, power: unit.zones[slot.zoneIdx].power });
+    let sumBestG = 0, sumSecG = 0, maxBestG = 0;
+    for (let j = 0; j < G; j++) {
+      let bIdx = 0, bOa = -1e9, sIdx = -1, sOa = -1e9;
+      for (let m = 0; m < k; m++) {
+        const oa = team[m].matchups[zoneKey].gOa[j];
+        if (oa > bOa) { sOa = bOa; sIdx = bIdx; bOa = oa; bIdx = m; }
+        else if (oa > sOa) { sOa = oa; sIdx = m; }
+      }
+      const bw = team[bIdx].matchups[zoneKey].gWear[j];
+      const sw = sIdx >= 0 ? team[sIdx].matchups[zoneKey].gWear[j] : bw;
+      fightsG[bIdx]++;
+      sumBestG += bw;
+      sumSecG += sw;
+      if (bw > maxBestG) maxBestG = bw;
+    }
+    const avgBestG = sumBestG / G;
+    const avgSecG = sumSecG / G;
+
+    // 综合单队协同推进效率：主联防损耗 + 3 血条瓶颈负载 + 替补深度 + 2× 神奥守卫生存
+    const effWild = 0.42 * avgBestW + 0.30 * (bottleneckW * k * 0.55) + 0.16 * avgSecW + 0.12 * (avgDangerW * 3);
+    const effGuard = 0.55 * avgBestG + 0.25 * maxBestG + 0.20 * avgSecG;
+    const sizeFactor = k === 3 ? 1.0 : k === 2 ? 0.72 : 0.44;
+    let score = sizeFactor * (130 / (effWild + 0.09) + 95 / (effGuard + 0.15));
+
+    // 默认软优先拆分同物种（仅 2.5% 微调：协同明显更高时仍允许同队，否则自然拆到不同队伍）
+    if (softDupPenalty > 0 && k > 1) {
+      let dups = 0;
+      for (let a = 0; a < k; a++) {
+        for (let b = a + 1; b < k; b++) {
+          if (team[a].speciesId === team[b].speciesId) dups++;
         }
-      });
+      }
+      if (dups > 0) score *= (1 - dups * softDupPenalty);
+    }
 
-      let violated = false;
-      bayMegas.forEach((megas, bayPos) => {
-        if (megas.length > 1) {
-          violated = true;
-          megas.sort((a, b) => b.power - a.power);
-          for (let k = 1; k < megas.length; k++) {
-            forbidden.add(`${bayPos}:${megas[k].unit.unitKey}`);
+    return {
+      score,
+      wildWear: avgBestW,
+      guardWear: avgBestG,
+      shares: Array.from(fightsW, (c) => Math.round((100 * c) / W)),
+      guardShares: Array.from(fightsG, (c) => Math.round((100 * c) / G)),
+    };
+  }
+
+  // ==================== 浏览器内实机引擎蒙特卡洛模拟（确定性 PRNG） ====================
+  function hashSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function simulateTeamFloors(team, zoneKey, env, runs = 16, startFloor = 150) {
+    const k = team.length;
+    if (!k || !env?.ugZones?.[zoneKey]) return null;
+    const pool = env.ugZones[zoneKey];
+    const flatChart = env.flatChart;
+    const seedKey = `${zoneKey}|${runs}|${team.map((u) => `${u.unitKey}:${u.rank}:${u.mult.toFixed(3)}`).sort().join(',')}`;
+    const rand = makeRng(hashSeed(seedKey));
+
+    const pickMove = (attStats, attMoves, defStats, defT0, defT1) => {
+      let best = 0, bestM = null;
+      for (let i = 0; i < attMoves.length; i++) {
+        const m = attMoves[i];
+        let eff = flatChart[m.tIdx * 18 + defT0];
+        if (defT1 >= 0) eff *= flatChart[m.tIdx * 18 + defT1];
+        if (eff <= 0) continue;
+        if (eff > 4) eff = 4;
+        const dmg = (0.84 * m.power * (m.isPhys ? attStats.atk : attStats.spa) / (m.isPhys ? defStats.def : defStats.spd) + 2) * eff * m.dmgFactor;
+        if (dmg > best) { best = dmg; bestM = m; }
+      }
+      return bestM;
+    };
+
+    const fight1v1 = (ally, foe) => {
+      let fHp = foe.curHp;
+      let aSt = 0, aStTurns = 0, fSt = 0, fStTurns = 0;
+      let aMissed = false, fMissed = false;
+      const aMv = pickMove(ally.realStats, ally.moves, foe, foe.t0, foe.t1);
+      const fMv = pickMove(foe, foe.moves, ally.realStats, ally.t0, ally.t1);
+      if (!aMv) return false;
+      const aEff = scoring.effFlat(flatChart, aMv.tIdx, foe.t0, foe.t1);
+      const aStab = (aMv.tIdx === ally.t0 || aMv.tIdx === ally.t1) ? 1.5 : 1;
+      const fEff = fMv ? scoring.effFlat(flatChart, fMv.tIdx, ally.t0, ally.t1) : 0;
+      const fStab = fMv && (fMv.tIdx === foe.t0 || fMv.tIdx === foe.t1) ? 1.5 : 1;
+
+      for (let turn = 0; turn < 70 && ally.hp > 0 && fHp > 0; turn++) {
+        const aSpe = ally.realStats.spe * (aSt === 4 ? 0.25 : 1);
+        const fSpe = foe.spe * (fSt === 4 ? 0.25 : 1);
+        const allyFirst = aSpe > fSpe || (aSpe === fSpe && rand() < 0.5);
+        for (let oi = 0; oi < 2 && ally.hp > 0 && fHp > 0; oi++) {
+          const isAlly = (oi === 0) ? allyFirst : !allyFirst;
+          if (isAlly) {
+            if (aSt === 3) { if (rand() < 0.2) aSt = 0; else continue; }
+            else if (aSt === 4) { aStTurns++; if (rand() < 0.25) { if (aStTurns >= 3) aSt = 0; continue; } }
+            let hit = true;
+            if (aMissed) aMissed = false;
+            else if (rand() * 100 > aMv.acc) { aMissed = true; hit = false; }
+            if (hit) {
+              const atkStat = aMv.isPhys ? ally.realStats.atk * (aSt === 1 ? 0.75 : 1) : ally.realStats.spa * (aSt === 2 ? 0.75 : 1);
+              const defStat = aMv.isPhys ? foe.def : foe.spd * (fSt === 3 ? 0.75 : 1);
+              const crit = rand() < (1 / 24) ? 1.5 : 1;
+              const dmg = Math.max(1, Math.floor((0.84 * aMv.power * atkStat / defStat + 2) * aStab * aEff * crit * (0.85 + rand() * 0.15)));
+              fHp -= dmg;
+              if (fHp > 0 && !fSt && aMv.stCode) {
+                const sc = aMv.stCode;
+                const imm = (sc === 1 && (foe.t0 === 1 || foe.t1 === 1)) || (sc === 3 && (foe.t0 === 5 || foe.t1 === 5)) || (sc === 2 && (foe.t0 === 7 || foe.t1 === 7 || foe.t0 === 16 || foe.t1 === 16));
+                if (!imm && rand() * (aMv.acc * 0.01) < aMv.stProb) { fSt = sc; fStTurns = 0; }
+              }
+            }
+            if (aSt === 4 && aStTurns >= 3) aSt = 0;
+            if (aSt === 1 || aSt === 2) { ally.hp -= Math.max(1, Math.floor(ally.realStats.hp / 8)); aStTurns++; if (aStTurns >= 5) aSt = 0; }
+          } else {
+            if (fSt === 3) { if (rand() < 0.2) fSt = 0; else continue; }
+            else if (fSt === 4) { fStTurns++; if (rand() < 0.25) { if (fStTurns >= 3) fSt = 0; continue; } }
+            let hit = Boolean(fMv && fEff > 0);
+            if (hit) {
+              if (fMissed) fMissed = false;
+              else if (rand() * 100 > fMv.acc) { fMissed = true; hit = false; }
+            }
+            if (hit) {
+              const atkStat = fMv.isPhys ? foe.atk * (fSt === 1 ? 0.75 : 1) : foe.spa * (fSt === 2 ? 0.75 : 1);
+              const defStat = fMv.isPhys ? ally.realStats.def : ally.realStats.spd * (aSt === 3 ? 0.75 : 1);
+              const crit = rand() < (1 / 24) ? 1.5 : 1;
+              const rawD = Math.max(1, Math.floor((0.84 * fMv.power * atkStat / defStat + 2) * fStab * fEff * crit * (0.85 + rand() * 0.15)));
+              ally.hp -= Math.max(1, Math.round(rawD * 0.9));
+              if (ally.hp > 0 && !aSt && fMv.stCode) {
+                const sc = fMv.stCode;
+                const imm = (sc === 1 && (ally.t0 === 1 || ally.t1 === 1)) || (sc === 3 && (ally.t0 === 5 || ally.t1 === 5)) || (sc === 2 && (ally.t0 === 7 || ally.t1 === 7 || ally.t0 === 16 || ally.t1 === 16));
+                if (!imm && rand() * (fMv.acc * 0.01) < fMv.stProb) { aSt = sc; aStTurns = 0; }
+              }
+            }
+            if (fSt === 4 && fStTurns >= 3) fSt = 0;
+            if (fSt === 1 || fSt === 2) { fHp -= Math.max(1, Math.floor(foe.hp / 8)); fStTurns++; if (fStTurns >= 5) fSt = 0; }
           }
         }
-      });
-      if (!violated) break;
+      }
+      foe.curHp = fHp;
+      return fHp <= 0;
+    };
+
+    const makeFoe = (base, mult, baseMult) => {
+      const r = mult / baseMult;
+      return {
+        t0: base.t0, t1: base.t1, moves: base.moves, name: base.name,
+        hp: base.stats.hp * r, curHp: base.stats.hp * r,
+        atk: base.stats.atk * r, def: base.stats.def * r,
+        spa: base.stats.spa * r, spd: base.stats.spd * r, spe: base.stats.spe * r,
+      };
+    };
+
+    const floors = [];
+    const killerCount = new Map();
+    for (let r = 0; r < runs; r++) {
+      const mons = team.map((u) => ({ ...u, hp: u.realStats.hp }));
+      let reached = startFloor - 1;
+      let alive = true;
+      for (let fl = startFloor; fl <= 520 && alive; fl++) {
+        const over = 1 + Math.max(0, fl - 350) * 0.01;
+        const rProg = (fl - 100) / 50;
+        const rollRank = () => {
+          if (rProg >= 5) return 5;
+          const hi = Math.floor(rProg) + 1;
+          return rand() < (rProg % 1) ? hi : hi - 1;
+        };
+        const extra = fl > 250 ? 2 * Math.min(1, (fl - 250) / 150) : 0;
+        const nFights = 1 + Math.floor(extra) + (rand() < (extra % 1) ? 1 : 0);
+
+        for (let f = 0; f < nFights && alive; f++) {
+          const wIdx = Math.floor(rand() * pool.wild.length);
+          const foe = makeFoe(pool.wild[wIdx], Math.pow(1.15, rollRank()) * over, R5_MULT);
+          while (alive) {
+            let bestM = null, bestOa = -1e9;
+            for (let m = 0; m < k; m++) {
+              if (mons[m].hp <= 0) continue;
+              const oa = mons[m].matchups[zoneKey].wOa[wIdx];
+              if (oa > bestOa) { bestOa = oa; bestM = mons[m]; }
+            }
+            if (!bestM) { alive = false; killerCount.set(foe.name, (killerCount.get(foe.name) || 0) + 1); break; }
+            if (fight1v1(bestM, foe)) break;
+          }
+        }
+        if (!alive) break;
+        if (rand() < 0.17) { for (const m of mons) m.hp = m.realStats.hp; }
+        if (fl % 10 === 0) {
+          for (const m of mons) m.hp = m.realStats.hp;
+          const gIdx = Math.floor(rand() * pool.guard.length);
+          const gRank = Math.min(5, Math.floor(rProg) + 1);
+          const foe = makeFoe(pool.guard[gIdx], Math.pow(1.15, gRank) * over * 2, R5_MULT * 2);
+          while (alive) {
+            let bestM = null, bestOa = -1e9;
+            for (let m = 0; m < k; m++) {
+              if (mons[m].hp <= 0) continue;
+              const oa = mons[m].matchups[zoneKey].gOa[gIdx];
+              if (oa > bestOa) { bestOa = oa; bestM = mons[m]; }
+            }
+            if (!bestM) { alive = false; killerCount.set(`守卫·${foe.name}`, (killerCount.get(`守卫·${foe.name}`) || 0) + 1); break; }
+            if (fight1v1(bestM, foe)) break;
+          }
+        }
+        if (alive) reached = fl;
+      }
+      floors.push(reached);
+    }
+    floors.sort((a, b) => a - b);
+    let topKiller = null, topKC = 0;
+    for (const [kn, kc] of killerCount.entries()) {
+      if (kc > topKC) { topKC = kc; topKiller = kn; }
+    }
+    return {
+      runs,
+      avg: floors.reduce((a, b) => a + b, 0) / floors.length,
+      med: floors[Math.floor(floors.length / 2)],
+      p25: floors[Math.floor(floors.length * 0.25)],
+      p75: floors[Math.floor(floors.length * 0.75)],
+      topKiller,
+    };
+  }
+
+  // ==================== 多探险位全局协同优化器（贪心构建 + 跨队/替补 2-opt 迭代） ====================
+  function computeOptimalDispatch(activeZoneKeys, perBayCount = 3) {
+    const units = getAllOwnedUnits(false);
+    const env = getEnv();
+    const bayCount = activeZoneKeys.length;
+    const slotCount = bayCount * perBayCount;
+    const teams = activeZoneKeys.map((zk) => ({
+      zoneKey: zk,
+      picks: [],
+      totalPower: 0,
+      synergy: null,
+      sim: null,
+    }));
+    if (!bayCount || !units.length || !env) {
+      return { teams, unitCount: units.length, slotCount };
     }
 
-    assignment.forEach((candIdx, slotIdx) => {
-      if (candIdx < 0 || candIdx >= units.length) return;
-      const slot = slots[slotIdx];
-      const unit = units[candIdx];
-      if (forbidden.has(`${slot.bayPos}:${unit.unitKey}`)) return;
-      const zMetric = unit.zones[slot.zoneIdx];
-      teams[slot.bayPos].picks.push({ unit, metric: zMetric });
+    attachZoneMatchups(units, activeZoneKeys);
+    const softDupPenalty = strictNoDupSpecies ? 0 : 0.025;
+
+    // 每个区域精选前 24 名高潜力候选（含全能前 14 + 专精前 10），保证即使拥有 300 只电脑个体也 < 25ms 完成优化
+    const shortlists = activeZoneKeys.map((zk) => {
+      const zIdx = zoneByKey.get(zk).idx;
+      const bySolo = [...units].sort((a, b) => b.zones[zIdx].soloScore - a.zones[zIdx].soloScore).slice(0, 16);
+      const bySpec = [...units].sort((a, b) => b.zones[zIdx].specScore - a.zones[zIdx].specScore).slice(0, 14);
+      const seen = new Set();
+      const merged = [];
+      for (const u of [...bySolo, ...bySpec]) {
+        if (!seen.has(u.unitKey)) { seen.add(u.unitKey); merged.push(u); }
+      }
+      return merged.length < Math.min(units.length, 24)
+        ? units.slice(0, 28)
+        : merged;
     });
 
-    for (const team of teams) {
-      team.picks.sort((a, b) => b.metric.power - a.metric.power);
-      team.totalPower = team.picks.reduce((s, p) => s + p.metric.power, 0);
+    // 1. 轮转贪心初始化：按最大边际协同增益逐位填充各队
+    const bayMembers = activeZoneKeys.map(() => []);
+    const used = new Set();
+    for (let round = 0; round < perBayCount; round++) {
+      // 每轮优先为当前缺口最大/增益最高的探险位挑选
+      const bayOrder = activeZoneKeys.map((_, bi) => bi);
+      for (const bi of bayOrder) {
+        const zk = activeZoneKeys[bi];
+        const cur = bayMembers[bi];
+        const curScore = evalTeamSynergy(cur, zk, env, softDupPenalty).score;
+        let bestU = null;
+        let bestGain = -1e9;
+        const cands = shortlists[bi].length ? shortlists[bi] : units;
+        for (let ci = 0; ci < cands.length; ci++) {
+          const u = cands[ci];
+          if (used.has(u.unitKey)) continue;
+          const nextTeam = [...cur, u];
+          if (!isValidTeam(nextTeam, env, strictNoDupSpecies)) continue;
+          const gain = evalTeamSynergy(nextTeam, zk, env, softDupPenalty).score - curScore;
+          if (gain > bestGain) { bestGain = gain; bestU = u; }
+        }
+        // 若精简池全部冲突，退回全量池补位
+        if (!bestU) {
+          for (let ci = 0; ci < units.length; ci++) {
+            const u = units[ci];
+            if (used.has(u.unitKey)) continue;
+            const nextTeam = [...cur, u];
+            if (!isValidTeam(nextTeam, env, strictNoDupSpecies)) continue;
+            const gain = evalTeamSynergy(nextTeam, zk, env, softDupPenalty).score - curScore;
+            if (gain > bestGain) { bestGain = gain; bestU = u; }
+          }
+        }
+        if (bestU) {
+          cur.push(bestU);
+          used.add(bestU.unitKey);
+        }
+      }
     }
 
-    return { teams, unitCount: units.length, slotCount: slots.length };
+    // 2. 多轮局部搜索（替补替换 + 跨队 2-opt 交换），直达全局协同最优
+    const bayScores = bayMembers.map((m, bi) => evalTeamSynergy(m, activeZoneKeys[bi], env, softDupPenalty).score);
+    for (let iter = 0; iter < 6; iter++) {
+      let improved = false;
+
+      // 2a. 替补池替换优化
+      for (let bi = 0; bi < bayCount; bi++) {
+        const zk = activeZoneKeys[bi];
+        const cur = bayMembers[bi];
+        const cands = shortlists[bi];
+        for (let pos = 0; pos < cur.length; pos++) {
+          const oldU = cur[pos];
+          let bestSwap = null;
+          let bestScore = bayScores[bi] + 1e-6;
+          for (let ci = 0; ci < cands.length; ci++) {
+            const candU = cands[ci];
+            if (used.has(candU.unitKey)) continue;
+            cur[pos] = candU;
+            if (isValidTeam(cur, env, strictNoDupSpecies)) {
+              const sc = evalTeamSynergy(cur, zk, env, softDupPenalty).score;
+              if (sc > bestScore) { bestScore = sc; bestSwap = candU; }
+            }
+          }
+          if (bestSwap) {
+            cur[pos] = bestSwap;
+            used.delete(oldU.unitKey);
+            used.add(bestSwap.unitKey);
+            bayScores[bi] = bestScore;
+            improved = true;
+          } else {
+            cur[pos] = oldU;
+          }
+        }
+      }
+
+      // 2b. 跨探险位 2-opt 交换优化（自动解决抢队友冲突）
+      for (let b1 = 0; b1 < bayCount; b1++) {
+        for (let b2 = b1 + 1; b2 < bayCount; b2++) {
+          const m1 = bayMembers[b1], m2 = bayMembers[b2];
+          const z1 = activeZoneKeys[b1], z2 = activeZoneKeys[b2];
+          for (let i = 0; i < m1.length; i++) {
+            for (let j = 0; j < m2.length; j++) {
+              const u1 = m1[i], u2 = m2[j];
+              m1[i] = u2; m2[j] = u1;
+              if (isValidTeam(m1, env, strictNoDupSpecies) && isValidTeam(m2, env, strictNoDupSpecies)) {
+                const s1 = evalTeamSynergy(m1, z1, env, softDupPenalty).score;
+                const s2 = evalTeamSynergy(m2, z2, env, softDupPenalty).score;
+                if (s1 + s2 > bayScores[b1] + bayScores[b2] + 1e-6) {
+                  bayScores[b1] = s1;
+                  bayScores[b2] = s2;
+                  improved = true;
+                  continue;
+                }
+              }
+              m1[i] = u1; m2[j] = u2;
+            }
+          }
+        }
+      }
+
+      if (!improved) break;
+    }
+
+    // 3. 整理输出 + 实机蒙特卡洛预期层数估算
+    for (let bi = 0; bi < bayCount; bi++) {
+      const zk = activeZoneKeys[bi];
+      const zIdx = zoneByKey.get(zk).idx;
+      const members = bayMembers[bi];
+      const syn = evalTeamSynergy(members, zk, env, softDupPenalty);
+      const picksWithRole = members.map((u, idx) => ({
+        unit: u,
+        metric: u.zones[zIdx],
+        sharePct: syn.shares[idx] ?? 0,
+        guardSharePct: syn.guardShares[idx] ?? 0,
+      }));
+      picksWithRole.sort((a, b) => (b.sharePct + b.guardSharePct * 0.6) - (a.sharePct + a.guardSharePct * 0.6) || b.metric.power - a.metric.power);
+      teams[bi].picks = picksWithRole;
+      teams[bi].totalPower = syn.score;
+      teams[bi].synergy = syn;
+      teams[bi].sim = simulateTeamFloors(members, zk, env, deepSimRuns, 150);
+    }
+
+    return { teams, unitCount: units.length, slotCount };
   }
 
   // ==================== 电脑独立个体增删改操作 ====================
-  // variant: 'n' (普通) | 's' (异色)
-  // rankOrNull: 0..5 表示设置/录入该个体星级；null 表示移除该个体
   function setBoxVariant(id, variant, rankOrNull) {
     const entry = pokemonById.get(id);
     if (!entry) return;
     if (variant === 's' && !canHaveShiny(entry)) {
-      showToast(`${entry.name}（传说宝可梦）在游戏中没有异色形态`);
+      showToast(`${entry.name} 在游戏中没有异色形态`);
       return;
     }
     const cur = box[id] ? { ...box[id] } : {};
@@ -426,34 +814,31 @@
   }
 
   function loadStarterBox() {
-    // 传说仅限普通 1 只，热门非传说示范独立普通/异色录入
     const presets = [
-      // 传说（无异色，限 1 只）
-      [64602, { n: { rank: 2 } }],
-      [483,   { n: { rank: 2 } }],
-      [643,   { n: { rank: 1 } }],
-      [382,   { n: { rank: 1 } }],
-      [250,   { n: { rank: 2 } }],
-      [484,   { n: { rank: 1 } }],
-      [48701, { n: { rank: 1 } }],
-      [486,   { n: { rank: 0 } }],
-      [249,   { n: { rank: 0 } }],
-      [244,   { n: { rank: 0 } }],
-      // 非传说（普通与异色独立养成）
-      [289, { n: { rank: 0 }, s: { rank: 3 } }], // 请假王：普通★0 + 异色★3 独立养成示例
-      [445, { s: { rank: 3 } }],
-      [376, { s: { rank: 3 } }],
-      [130, { n: { rank: 0 }, s: { rank: 3 } }],
-      [248, { s: { rank: 2 } }],
-      [609, { s: { rank: 2 } }],
-      [365, { s: { rank: 2 } }],
-      [464, { s: { rank: 2 } }],
-      [462, { s: { rank: 2 } }],
-      [598, { s: { rank: 2 } }],
-      [555, { s: { rank: 2 } }],
-      [560, { s: { rank: 3 } }],
-      [589, { s: { rank: 2 } }],
-      [373, { s: { rank: 1 } }],
+      [64602, { n: { rank: 3 }, s: { rank: 5 } }],
+      [64601, { s: { rank: 5 } }],
+      [483,   { n: { rank: 2 }, s: { rank: 5 } }],
+      [644,   { s: { rank: 5 } }],
+      [643,   { s: { rank: 5 } }],
+      [382,   { n: { rank: 5 }, s: { rank: 5 } }],
+      [73821, { s: { rank: 5 } }],
+      [383,   { s: { rank: 5 } }],
+      [250,   { s: { rank: 5 } }],
+      [484,   { s: { rank: 4 } }],
+      [485,   { s: { rank: 5 } }],
+      [716,   { s: { rank: 5 } }],
+      [385,   { s: { rank: 5 } }],
+      [717,   { s: { rank: 5 } }],
+      [647,   { s: { rank: 5 } }],
+      [74601, { s: { rank: 5 } }], // 超级暴雪王（火山联防核心）
+      [71811, { s: { rank: 5 } }], // 超级电龙
+      [73761, { s: { rank: 5 } }], // 超级巨金怪
+      [72481, { s: { rank: 5 } }], // 超级班基拉斯
+      [74451, { s: { rank: 5 } }], // 超级烈咬陆鲨
+      [74751, { s: { rank: 5 } }], // 超级艾路雷朵
+      [471,   { s: { rank: 5 } }], // 冰伊布
+      [462,   { s: { rank: 5 } }], // 自爆磁怪
+      [248,   { s: { rank: 5 } }], // 班基拉斯
     ];
     for (const [id, rec] of presets) {
       if (!box[id] && pokemonById.has(id)) box[id] = rec;
@@ -462,7 +847,7 @@
     saveBox();
     renderBoxTab();
     renderDispatchPanel();
-    showToast('已导入热门主力预设（含普通/异色独立养成示例），可自由修改！');
+    showToast('已导入热门主力预设（含火山/水淹/水晶/坑道联防核心），可自由修改！');
   }
 
   // ==================== DOM 辅助 ====================
@@ -479,7 +864,6 @@
     return node;
   }
 
-  // 构建单个养成槽（普通行 或 异色行）
   function buildVariantRow(entry, variant, rec, onAfterChange) {
     const isShiny = variant === 's';
     const cur = rec?.[variant] || null;
@@ -585,7 +969,7 @@
     };
 
     $('box-btn-clear').onclick = () => {
-      const cnt = getAllOwnedUnits(false, true).length;
+      const cnt = getAllOwnedUnits(true).length;
       if (!cnt) { showToast('电脑当前已为空'); return; }
       if (!confirm(`确定要清空宝可梦电脑中已录入的 ${cnt} 只宝可梦吗？（建议先导出备份）`)) return;
       box = {};
@@ -616,7 +1000,7 @@
 
     $('box-btn-import').onclick = () => {
       $('io-title').textContent = '导入宝可梦电脑存档 JSON';
-      $('io-desc').textContent = '粘贴之前导出的宝可梦电脑 JSON（兼容 v1/v2 格式）并点击导入：';
+      $('io-desc').textContent = '粘贴之前导出的宝可梦电脑 JSON（兼容 v1/v2/v3 格式）并点击导入：';
       $('io-textarea').value = '';
       $('io-action-btn').textContent = '✅ 确认导入';
       $('io-action-btn').onclick = () => {
@@ -638,7 +1022,7 @@
           renderBoxTab();
           renderDispatchPanel();
           $('io-dialog').close();
-          showToast(`成功导入 ${getAllOwnedUnits(false, true).length} 只独立个体！`);
+          showToast(`成功导入 ${getAllOwnedUnits(true).length} 只独立个体！`);
         } catch {
           showToast('JSON 格式无效，请检查后重试');
         }
@@ -697,9 +1081,9 @@
       return true;
     }).map((p) => {
       const rec = box[p.id] || null;
-      const evalN = rec?.n ? evaluatePokemonForUnderground(p, rec.n.rank, false, useSimBoost) : null;
-      const evalS = rec?.s && canHaveShiny(p) ? evaluatePokemonForUnderground(p, rec.s.rank, true, useSimBoost) : null;
-      const baseEval = !evalN && !evalS ? evaluatePokemonForUnderground(p, 0, false, useSimBoost) : null;
+      const evalN = rec?.n ? evaluatePokemonForUnderground(p, rec.n.rank, false) : null;
+      const evalS = rec?.s && canHaveShiny(p) ? evaluatePokemonForUnderground(p, rec.s.rank, true) : null;
+      const baseEval = !evalN && !evalS ? evaluatePokemonForUnderground(p, 0, false) : null;
       const topEval = [evalN, evalS, baseEval].filter(Boolean).reduce((a, b) => (b.bestZone.power > a.bestZone.power ? b : a));
       const maxRank = Math.max(rec?.n?.rank ?? -1, rec?.s?.rank ?? -1);
       return { p, rec, evalN, evalS, topEval, maxRank };
@@ -726,10 +1110,8 @@
     for (const { p, rec, evalN, evalS, topEval } of list.slice(0, boxLimit)) {
       const ownedAny = Boolean(rec);
       const hasBoth = Boolean(rec?.n && rec?.s);
-      const allowShiny = canHaveShiny(p);
       const card = el('div', '', 'box-card' + (ownedAny ? ' owned' : '') + (rec?.s ? ' is-shiny' : ''));
 
-      // 头部：拥有状态概要 + 最高战力分
       const top = el('div', '', 'box-card-top');
       const statusText = hasBoth
         ? `普通★${rec.n.rank} + ✨★${rec.s.rank}`
@@ -751,7 +1133,6 @@
         : '';
       top.append(statusPill, scoreBadge);
 
-      // 主体：点击打开深度档案
       const main = el('button', '', 'box-card-main');
       main.type = 'button';
       main.onclick = () => openProfile(p.id);
@@ -777,7 +1158,6 @@
         tRow
       );
 
-      // 独立养成控制区：普通个体行 + 异色个体行（v0.6.0 全员开放异色）
       const ctrl = el('div', '', 'box-card-ctrl');
       ctrl.append(buildVariantRow(p, 'n', rec), buildVariantRow(p, 's', rec));
       if (p.isMega) {
@@ -795,7 +1175,7 @@
     $('box-more').hidden = boxLimit >= list.length;
   }
 
-  // ==================== 渲染：🤖 地下探险智能派遣面板 ====================
+  // ==================== 渲染：🤖 地下探险协同派遣面板 v2 ====================
   function initDispatchPanel() {
     for (const btn of document.querySelectorAll('[data-dispatch-view]')) {
       btn.onclick = () => {
@@ -807,16 +1187,24 @@
     $('dispatch-team-size').value = String(teamSize);
     $('dispatch-team-size').onchange = (e) => {
       teamSize = Number(e.target.value) || 3;
+      deepSimRuns = 16;
       saveBays();
       renderDispatchPanel();
     };
 
-    $('dispatch-sim-boost').checked = useSimBoost;
-    $('dispatch-sim-boost').onchange = (e) => {
-      useSimBoost = e.target.checked;
+    $('dispatch-no-dup-species').checked = strictNoDupSpecies;
+    $('dispatch-no-dup-species').onchange = (e) => {
+      strictNoDupSpecies = e.target.checked;
+      deepSimRuns = 16;
       saveBays();
       renderDispatchPanel();
-      renderBoxTab();
+    };
+
+    $('dispatch-btn-deep-sim').onclick = () => {
+      if (!lastComputedTeams.length) return;
+      deepSimRuns = deepSimRuns >= 60 ? 60 : 60;
+      renderDispatchPanel();
+      showToast('已完成 60 轮实机引擎蒙特卡洛深度验算（150 层起跳，不含口味方块加成）');
     };
 
     $('dispatch-btn-open-box').onclick = () => switchTab('tab-box');
@@ -830,7 +1218,7 @@
       const count = currentDispatchedKeys.length;
       excludeUnits(
         currentDispatchedKeys,
-        `已一键排除当前 ${activeCount} 队共 ${count} 只宝可梦，已自动规划下一批队伍`
+        `已一键排除当前 ${activeCount} 队共 ${count} 只宝可梦，已自动规划下一批联防队伍`
       );
     };
     $('dispatch-btn-undo-excl').onclick = () => {
@@ -841,12 +1229,14 @@
           if (excludedUnitKeys.delete(k)) restored++;
         }
       }
+      deepSimRuns = 16;
       renderDispatchPanel();
       if (restored > 0) showToast(`已撤销上一步排除（恢复 ${restored} 只宝可梦）`);
     };
     $('dispatch-btn-clear-excl').onclick = () => {
       excludedUnitKeys.clear();
       excludeHistory.length = 0;
+      deepSimRuns = 16;
       renderDispatchPanel();
       showToast('已恢复全部暂时排除的个体');
     };
@@ -874,6 +1264,7 @@
           if (dupIdx !== -1) bayConfigs[dupIdx] = bayConfigs[idx];
         }
         bayConfigs[idx] = nextVal;
+        deepSimRuns = 16;
         saveBays();
         renderBaySelectors();
         renderDispatchPanel();
@@ -889,7 +1280,7 @@
       btn.classList.toggle('active', btn.dataset.dispatchView === dispatchView);
     }
 
-    const allUnits = getAllOwnedUnits(false, true);
+    const allUnits = getAllOwnedUnits(true);
     const totalUnits = allUnits.length;
     const shinyUnits = allUnits.filter((u) => u.shiny).length;
     const emptyBoxEl = $('dispatch-empty-notice');
@@ -897,7 +1288,9 @@
     const exclAllBtn = $('dispatch-btn-excl-all');
     const undoBtn = $('dispatch-btn-undo-excl');
     const exclBtn = $('dispatch-btn-clear-excl');
+    const deepSimBtn = $('dispatch-btn-deep-sim');
     currentDispatchedKeys = [];
+    lastComputedTeams = [];
     exclBtn.hidden = excludedUnitKeys.size === 0;
     undoBtn.hidden = excludedUnitKeys.size === 0 || excludeHistory.length === 0;
     if (excludedUnitKeys.size > 0) exclBtn.textContent = `↺ 恢复已排除 (${excludedUnitKeys.size})`;
@@ -913,6 +1306,7 @@
     contentEl.hidden = false;
 
     $('dispatch-bay-controls-wrap').hidden = dispatchView !== 'bays';
+    deepSimBtn.hidden = dispatchView !== 'bays';
     const out = $('dispatch-result-grid');
     out.replaceChildren();
 
@@ -921,20 +1315,26 @@
       if (!activeBays.length) {
         exclAllBtn.disabled = true;
         exclAllBtn.textContent = '🚫 一键排除当前队伍';
+        deepSimBtn.disabled = true;
         $('dispatch-summary').textContent = '请至少启用 1 个探险位并选择主题。';
         return;
       }
-      const { teams, unitCount, slotCount } = computeOptimalDispatch(activeBays, teamSize, useSimBoost);
-      const grandTotal = teams.reduce((s, t) => s + t.totalPower, 0);
+      const { teams, unitCount, slotCount } = computeOptimalDispatch(activeBays, teamSize);
+      lastComputedTeams = teams;
       const filled = teams.reduce((s, t) => s + t.picks.length, 0);
+      const avgFloorAll = teams.filter((t) => t.sim).reduce((s, t) => s + t.sim.avg, 0) / Math.max(1, teams.filter((t) => t.sim).length);
       currentDispatchedKeys = teams.flatMap((t) => t.picks.map((p) => p.unit.unitKey));
       exclAllBtn.disabled = currentDispatchedKeys.length === 0;
+      deepSimBtn.disabled = currentDispatchedKeys.length === 0;
       exclAllBtn.textContent = currentDispatchedKeys.length > 0
         ? `🚫 一键排除当前 ${activeBays.length} 队 (${currentDispatchedKeys.length}只)`
         : '🚫 一键排除当前队伍';
+      deepSimBtn.textContent = deepSimRuns >= 60 ? '⚡ 已深度验算 (60轮)' : '⚡ 深度模拟 (60轮)';
+
       $('dispatch-summary').textContent =
-        `已为 ${activeBays.length} 个探险位规划全局最优派遣（总战力 ${num1.format(grandTotal)} · 已派 ${filled}/${slotCount} 席；普通与异色个体按实际养成独立分配` +
-        (unitCount < slotCount ? ` · 提示：当前可用仅 ${unitCount} 只，建议继续录入` : '') + '）';
+        `已按 v0.6.292 实机 autoSwitch 联防模型规划 ${activeBays.length} 支最优队伍（已派 ${filled}/${slotCount} 席 · 四队实机均层约 ${num1.format(avgFloorAll)} 层` +
+        (strictNoDupSpecies ? ' · 严禁同物种同队' : ' · 软优先拆分同物种') +
+        (unitCount < slotCount ? ` · 当前可用仅 ${unitCount} 只` : '') + ' · 注：含满口味方块通常再 +5~12 层）';
 
       teams.forEach((team) => {
         const z = zoneByKey.get(team.zoneKey);
@@ -954,7 +1354,14 @@
           })()
         );
         const right = el('div', '', 'dispatch-bay-score');
-        right.append(el('span', num1.format(team.totalPower)), el('small', ' 队总战力'));
+        if (team.sim) {
+          right.append(
+            el('span', `~${Math.round(team.sim.avg)} 层`),
+            el('small', `中位 ${team.sim.med} · [${team.sim.p25}–${team.sim.p75}]`)
+          );
+        } else {
+          right.append(el('span', num1.format(team.totalPower)), el('small', ' 协同战力'));
+        }
         if (team.picks.length > 0) {
           const teamExclBtn = el('button', '🚫 排除本队', 'dispatch-team-excl-btn');
           teamExclBtn.type = 'button';
@@ -971,7 +1378,7 @@
         if (!team.picks.length) {
           list.append(el('p', '暂无可用宝可梦，请增加录入或恢复排除项。', 'section-sub'));
         } else {
-          team.picks.forEach(({ unit, metric }, pos) => {
+          team.picks.forEach(({ unit, metric, sharePct, guardSharePct }, pos) => {
             const row = el('div', '', 'dispatch-pick-row');
             const infoBtn = el('button', '', 'dispatch-pick-main');
             infoBtn.type = 'button';
@@ -982,8 +1389,8 @@
             metaLine.append(el('span', unit.shiny ? '✨异色' : '普通', 'dp-tag ' + (unit.shiny ? 'dp-shiny' : '')));
             metaLine.append(el('span', `★${unit.rank}`, 'dp-tag dp-rank'));
             metaLine.append(el('span', `×${num2.format(unit.mult)}`, 'dp-tag'));
-            if (metric.sim) metaLine.append(el('span', `模拟#${metric.sim.rank}·${metric.sim.fl}层`, 'dp-tag dp-sim'));
-            if (metric.weaknessFactor < 1) metaLine.append(el('span', '有弱点', 'dp-tag dp-warn'));
+            if (sharePct > 0) metaLine.append(el('span', `野怪对位 ${sharePct}%`, 'dp-tag dp-sim'));
+            if (guardSharePct >= 20) metaLine.append(el('span', `守卫主攻 ${guardSharePct}%`, 'dp-tag dp-guard'));
 
             const nameBox = el('div', '', 'dispatch-pick-namebox');
             const displayName = `${pos + 1}. ${unit.entry.name}${unit.shiny ? ' ✨' : ''}`;
@@ -1004,10 +1411,14 @@
           });
         }
         card.append(head, list);
+        if (team.sim?.topKiller) {
+          const foot = el('div', `协同分 ${num1.format(team.totalPower)} · ${team.sim.runs}轮验算常见终结者：${team.sim.topKiller}`, 'dispatch-bay-foot');
+          card.append(foot);
+        }
         out.append(card);
       });
     } else {
-      const evaluated = getAllOwnedUnits(useSimBoost, true);
+      const evaluated = getAllOwnedUnits(true);
       const zoneStats = ZONES.map((z) => {
         const ranked = evaluated
           .map((u) => ({ unit: u, metric: u.zones[z.idx] }))
@@ -1020,7 +1431,7 @@
       const weakest = zoneStats.reduce((a, b) => (b.top3Avg < a.top3Avg ? b : a));
       const strongest = zoneStats.reduce((a, b) => (b.top3Avg > a.top3Avg ? b : a));
       $('dispatch-summary').textContent =
-        `我的电脑六区实力概览 · 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
+        `我的电脑六区实力概览（v0.6.292 真实野怪+守卫池）· 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
 
       for (const { z, ranked, top3Avg } of zoneStats) {
         const isWeakest = z.key === weakest.z.key && zoneStats.length > 1;
@@ -1070,7 +1481,6 @@
     if (!wrap || !entry) return;
     wrap.replaceChildren();
     const rec = box[entry.id] || null;
-    const allowShiny = canHaveShiny(entry);
 
     const head = el('div', '', 'dlg-box-head');
     const parts = [];
@@ -1103,6 +1513,7 @@
     },
     evaluatePokemonForUnderground,
     computeOptimalDispatch,
+    simulateTeamFloors,
     getMultiplier,
   };
 

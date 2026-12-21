@@ -1532,5 +1532,147 @@ window.PC_GUIDES = {
     ],
     method: '计算规则：基于 12 月 18 日游戏本体源码的精确经验公式（每高 1 阶 ×1.5，城都/丰缘 ×1.25，神奥/合众/卡洛斯 ×1.35；升阶重置至 Lv.5 且 0 经验），大号经验糖果在关都给 600K、城都/丰缘给 750K、神奥及以后给 810K。由于大糖经验与升级所需经验享有完全相同的地区倍率，因此**全地区所需的糖果颗数完全一致**，仅面板经验阈值随地区变化。大糖数量按总经验计（溢出经验自动结转至下一级，误差 ±1 颗）。',
     footnote: 'Rank 0 = 未升阶；Rank V = 最高满阶（★5）。基于 2026-12-18 游戏本体源码实算 · PokéCatch Helper。'
+  },
+
+  // 11. 地下通道挖矿一图流（3人协同终局队伍 · underground-onemap-v0629.png · v0.6.292 实机验算）
+  undergroundOneMap: {
+    version: 'v0.6.292 实机引擎 3 人协同终局队',
+    date: '2026-12-21',
+    author: '社区实机模拟整理 · 本站源码复核',
+    image: 'assets/underground-onemap-v0629.png',
+    subtitle: '基于游戏本体 3 人小队 autoSwitch 自动换人机制 + 2× 神奥守卫池的终局 10 队统筹配队（满阶 ★5 · 满闪 +20% · 满口味）',
+    banner: '💡 对战塔中，闪光神兽与普通版不能同时上场；已练满的普通版可先顶替，优先培养还没练过普通版的闪光神兽。右侧为满配主阵容预期层数（实机源码 20 轮蒙特卡洛验算误差在 ±3~6 层内）。',
+    zones: [
+      {
+        key: 'flooded', name: '水淹区（浸水）', icon: '🌊', color: '#38bdf8', foes: ['water', 'grass', 'electric'],
+        teams: [
+          {
+            no: '1', fl: 376,
+            members: [
+              { id: 64602, shiny: true },
+              { id: 483, shiny: true, alt: { kind: 'down', id: 483, shiny: false } },
+              { id: 644, shiny: true, alt: { kind: 'down', id: 644, shiny: false } },
+            ],
+            note: '三龙抗水/草/电且互相补盲，本站实机引擎验算中位 375 层，全地下最高推进队之一。'
+          },
+          {
+            no: '2', fl: 345,
+            members: [
+              { id: 64602, shiny: false },
+              { id: 483, shiny: false, alt: { kind: 'down', id: 445, shiny: true } },
+              { id: 71811, shiny: true },
+            ],
+            note: '利用普通版焰白酋雷姆与帝牙卢卡组建水淹 2 队，不抢 1 队闪光资源。'
+          },
+        ]
+      },
+      {
+        key: 'tunnels', name: '坑道区（隧道）', icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'],
+        teams: [
+          {
+            no: '1', fl: 365,
+            members: [
+              { id: 64601, shiny: true, alt: { kind: 'down', id: 64601, shiny: false } },
+              { id: 462, shiny: true },
+              { id: 74751, shiny: true, alt: { kind: 'up', id: 71501, shiny: true } },
+            ],
+            note: '超级超梦X★ 可上位替代超级艾路雷朵★（实机验算可推至 ~373 层）；自爆磁怪 4 倍抗飞 + 电磁炮控场兜底。'
+          },
+          {
+            no: '2', fl: 362,
+            members: [
+              { id: 486, shiny: true, alt: { kind: 'down', id: 289, shiny: true } },
+              { id: 145, shiny: true, alt: { kind: 'down', id: 145, shiny: false } },
+              { id: 73761, shiny: true, alt: { kind: 'swap', id: 73061, shiny: true, diff: '-2层' } },
+            ],
+            note: '不想练两只巨金怪，可平替为超级波士可多拉★（仅少 2 层）。'
+          },
+        ]
+      },
+      {
+        key: 'crystal', name: '水晶区（水晶）', icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'],
+        teams: [
+          {
+            no: '1', fl: 371,
+            members: [
+              { id: 250, shiny: true, alt: { kind: 'down', id: 250, shiny: false } },
+              { id: 643, shiny: true, alt: { kind: 'down', id: 643, shiny: false } },
+              { id: 72481, shiny: true, alt: { kind: 'up', id: 73831, shiny: true } },
+            ],
+            note: '上位替代可选原始固拉多★（实机验算均层 371+）；双火神碾压冰/钢，恶系兜底超能力。'
+          },
+          {
+            no: '2', fl: 358,
+            members: [
+              { id: 244, shiny: true, alt: { kind: 'down', id: 250, shiny: false } },
+              { id: 487, shiny: true, alt: { kind: 'down', id: 487, shiny: false } },
+              { id: 72141, shiny: true },
+            ],
+            note: '首位优先级：凤王★ > 炎帝★ > 普通凤王。'
+          },
+        ]
+      },
+      {
+        key: 'volcanic', name: '火山区（火山）', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'],
+        teams: [
+          {
+            no: '1', fl: 365,
+            members: [
+              { id: 382, shiny: true, alt: { kind: 'down', id: 382, shiny: false } },
+              { id: 383, shiny: true, alt: { kind: 'down', id: 383, shiny: false } },
+              { id: 74601, shiny: true },
+            ],
+            note: '经典联防代表：盖欧卡与固拉多吃下火/岩，autoSwitch 专切超级暴雪王★ 4 倍秒杀烈咬陆鲨/土台龟/天蝎王/超甲狂犀守卫（实机验算 367 层，比 3 盖欧卡高 12–23 层）。'
+          },
+          {
+            no: '2', fl: 360,
+            members: [
+              { id: 73821, shiny: true },
+              { id: 647, shiny: true, alt: { kind: 'down', id: 484, shiny: false } },
+              { id: 646, shiny: true, alt: { kind: 'down', id: 471, shiny: true } },
+            ],
+            note: '冰伊布★ 仅少 5 层（实机验算甚至与酋雷姆★持平），强烈建议省下培养酋雷姆★ 的资源！'
+          },
+          {
+            no: '2.5 临时队', fl: 349,
+            members: [
+              { id: 484, shiny: true, alt: { kind: 'down', id: 484, shiny: false } },
+              { id: 74451, shiny: true },
+              { id: 471, shiny: true },
+            ],
+            note: '原始盖欧卡★ 未练满时的过渡队；超级烈咬陆鲨★ 与远古队共用。'
+          },
+        ]
+      },
+      {
+        key: 'ancient', name: '远古区（远古）', icon: '🏛️', color: '#facc15', foes: ['dragon', 'fighting', 'fairy'],
+        teams: [
+          {
+            no: '1', fl: 341,
+            members: [
+              { id: 716, shiny: true },
+              { id: 385, shiny: true },
+              { id: 74451, shiny: true, alt: { kind: 'swap', id: 70801, shiny: true, diff: '-3层' } },
+            ],
+            note: '超级烈咬陆鲨★ 在火山 2.5 队时可平替为超级呆壳兽★；基拉祈（钢/超）负责兜底妖精与格斗，比双纯妖精高 15+ 层。'
+          },
+        ]
+      },
+      {
+        key: 'shadowy', name: '幽暗区（暗影）', icon: '🌑', color: '#a78bfa', foes: ['ghost', 'dark', 'poison'],
+        teams: [
+          {
+            no: '1', fl: 338,
+            members: [
+              { id: 485, shiny: true, alt: { kind: 'down', id: 485, shiny: false } },
+              { id: 73761, shiny: true, alt: { kind: 'swap', id: 376, shiny: true, diff: '-6层' } },
+              { id: 248, shiny: true, alt: { kind: 'swap', id: 717, shiny: true, diff: '-2层' } },
+            ],
+            note: '两种平替方案分别计算任选其一：已有两只巨金怪可换巨金怪★，不想练两只班基拉斯可换伊裴尔塔尔★（本站实机验算伊裴尔塔尔★表现极佳，可达 348+ 层）。'
+          },
+        ]
+      },
+    ],
+    footnote: '图例：★ 闪光 · ↑ 上位替代 · ↓ 下位替代 · ⇄ 平替及层差。上方智能派遣引擎现已升级为同款 v0.6.292 实机 autoSwitch 联防模型，可根据你的电脑练度实时推算最优组合。'
   }
 };

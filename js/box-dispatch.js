@@ -320,12 +320,14 @@
         }
         const gOa = new Float32Array(G);
         const gWear = new Float32Array(G);
+        const gCap = new Float32Array(G);
         for (let j = 0; j < G; j++) {
           const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool.guard[j], flatChart, 0.9);
           gOa[j] = m.oa;
           gWear[j] = m.wear;
+          gCap[j] = Math.pow(2, Math.max(-4, Math.min(3, m.oa)));
         }
-        u.matchups[zk] = { wOa, wWear, gOa, gWear };
+        u.matchups[zk] = { wOa, wWear, gOa, gWear, gCap };
       }
     }
   }
@@ -392,7 +394,7 @@
       fightsW[bIdx]++;
       sumBestW += bw;
       sumSecW += sw;
-      if (bw > 0.35) dangerW += (bw - 0.35);
+      if (bw > 0.25) dangerW += (bw - 0.25);
     }
     const avgBestW = sumBestW / W;
     const avgSecW = sumSecW / W;
@@ -401,29 +403,42 @@
     for (let m = 0; m < k; m++) if (loadW[m] > maxLoadW) maxLoadW = loadW[m];
     const bottleneckW = maxLoadW / W;
 
-    let sumBestG = 0, sumSecG = 0, maxBestG = 0;
+    let sumBestG = 0;
+    const gCeils = new Float64Array(G);
     for (let j = 0; j < G; j++) {
-      let bIdx = 0, bOa = -1e9, sIdx = -1, sOa = -1e9;
+      let bIdx = 0, bOa = -1e9;
+      let relayCap = 0;
       for (let m = 0; m < k; m++) {
-        const oa = team[m].matchups[zoneKey].gOa[j];
-        if (oa > bOa) { sOa = bOa; sIdx = bIdx; bOa = oa; bIdx = m; }
-        else if (oa > sOa) { sOa = oa; sIdx = m; }
+        const gm = team[m].matchups[zoneKey];
+        const oa = gm.gOa[j];
+        if (oa > bOa) { bOa = oa; bIdx = m; }
+        relayCap += gm.gCap[j];
       }
       const bw = team[bIdx].matchups[zoneKey].gWear[j];
-      const sw = sIdx >= 0 ? team[sIdx].matchups[zoneKey].gWear[j] : bw;
       fightsG[bIdx]++;
       sumBestG += bw;
-      sumSecG += sw;
-      if (bw > maxBestG) maxBestG = bw;
+      const relayLog = Math.log2(Math.max(0.05, relayCap));
+      gCeils[j] = 0.65 * relayLog + 0.35 * Math.min(2.0, bOa);
     }
     const avgBestG = sumBestG / G;
-    const avgSecG = sumSecG / G;
+    gCeils.sort(); // 升序：最易团灭的高危守卫排在最前
+    const worst1G = gCeils[0];
+    const worst3G = (gCeils[0] + gCeils[Math.min(1, G - 1)] + gCeils[Math.min(2, G - 1)]) / 3;
+    let avgGCeil = 0;
+    for (let j = 0; j < G; j++) avgGCeil += gCeils[j];
+    avgGCeil /= G;
 
-    // 综合单队协同推进效率：主联防损耗 + 3 血条瓶颈负载 + 替补深度 + 2× 神奥守卫生存
-    const effWild = 0.42 * avgBestW + 0.30 * (bottleneckW * k * 0.55) + 0.16 * avgSecW + 0.12 * (avgDangerW * 3);
-    const effGuard = 0.55 * avgBestG + 0.25 * maxBestG + 0.20 * avgSecG;
+    // 实机物理双上限瓶颈模型：野怪跨层耗血上限 vs 2× 神奥守卫满血接力破盾上限（平滑取短板）
+    const effWild = 0.42 * avgBestW + 0.30 * (bottleneckW * k * 0.55) + 0.14 * avgSecW + 0.14 * (avgDangerW * 3);
+    const wildEst = Math.max(10, 148 * Math.log(1 / (effWild + 0.042) + 1) + 52);
+    const satG = (x) => (x > 1.0 ? 1.0 + 0.20 * (x - 1.0) : x);
+    const gVal = 0.50 * satG(worst3G) + 0.25 * satG(worst1G) + 0.25 * satG(avgGCeil);
+    const guardEst = Math.max(10, 290 + 115 * gVal + 32 / (avgBestG + 0.30));
+    const smoothT = 28;
+    const minEst = Math.min(wildEst, guardEst);
+    const bottleneckEst = minEst - smoothT * Math.log(Math.exp((minEst - wildEst) / smoothT) + Math.exp((minEst - guardEst) / smoothT));
     const sizeFactor = k === 3 ? 1.0 : k === 2 ? 0.72 : 0.44;
-    let score = sizeFactor * (130 / (effWild + 0.09) + 95 / (effGuard + 0.15));
+    let score = Math.max(1, sizeFactor * (0.86 * bottleneckEst + 0.09 * wildEst + 0.05 * guardEst));
 
     // 默认软优先拆分同物种（仅 2.5% 微调：协同明显更高时仍允许同队，否则自然拆到不同队伍）
     if (softDupPenalty > 0 && k > 1) {
@@ -662,8 +677,10 @@
       const addUnit = (u) => {
         if (!seen.has(u.unitKey)) { seen.add(u.unitKey); merged.push(u); }
       };
-      for (const u of bySolo.slice(0, 20)) addUnit(u);
-      for (const u of bySpec.slice(0, 20)) addUnit(u);
+      for (let i = 0; i < 20; i++) {
+        if (i < bySolo.length) addUnit(bySolo[i]);
+        if (i < bySpec.length) addUnit(bySpec[i]);
+      }
       if (merged.length < targetPoolSize) {
         for (const u of byPower) {
           addUnit(u);
@@ -754,7 +771,57 @@
         }
       }
 
-      // 2b. 跨探险位 2-opt 交换优化（自动解决抢队友冲突）
+      // 2b. 队内双卡联动替换（2-for-2）：同时更换 2 个席位，彻底打破「每队限 1 只超级」导致的单卡替换鞍点（如同时将 超级烈咬+椰蛋树 换成 固拉多+超级暴雪王）
+      for (let bi = 0; bi < bayCount; bi++) {
+        const zk = activeZoneKeys[bi];
+        const cur = bayMembers[bi];
+        if (cur.length < 2) continue;
+        const pool = [];
+        for (let ci = 0; ci < shortlists[bi].length && pool.length < 18; ci++) {
+          const u = shortlists[bi][ci];
+          if (!used.has(u.unitKey)) pool.push(u);
+        }
+        if (pool.length < 2) continue;
+
+        let bestPair = null;
+        let bestScore = bayScores[bi] + 1e-6;
+        for (let p1 = 0; p1 < cur.length; p1++) {
+          for (let p2 = p1 + 1; p2 < cur.length; p2++) {
+            const old1 = cur[p1], old2 = cur[p2];
+            for (let a = 0; a < pool.length; a++) {
+              const ca = pool[a];
+              cur[p1] = ca;
+              for (let b = a + 1; b < pool.length; b++) {
+                const cb = pool[b];
+                if (ca.entry.isMega && cb.entry.isMega) continue;
+                cur[p2] = cb;
+                if (isValidTeam(cur, env, strictNoDupSpecies)) {
+                  const sc = evalTeamSynergy(cur, zk, env, softDupPenalty).score;
+                  if (sc > bestScore) {
+                    bestScore = sc;
+                    bestPair = [p1, p2, ca, cb];
+                  }
+                }
+              }
+            }
+            cur[p1] = old1;
+            cur[p2] = old2;
+          }
+        }
+        if (bestPair) {
+          const [p1, p2, ca, cb] = bestPair;
+          used.delete(cur[p1].unitKey);
+          used.delete(cur[p2].unitKey);
+          cur[p1] = ca;
+          cur[p2] = cb;
+          used.add(ca.unitKey);
+          used.add(cb.unitKey);
+          bayScores[bi] = bestScore;
+          improved = true;
+        }
+      }
+
+      // 2c. 跨探险位 2-opt 交换优化（自动解决抢队友冲突）
       for (let b1 = 0; b1 < bayCount; b1++) {
         for (let b2 = b1 + 1; b2 < bayCount; b2++) {
           const m1 = bayMembers[b1], m2 = bayMembers[b2];

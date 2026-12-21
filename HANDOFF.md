@@ -11,22 +11,26 @@
 
 ```text
 pokecatch-guide-zh/
-├── index.html          # 主入口：12 个顶部页签 + 宝可梦深度档案弹窗 + 高清灯箱 + 导入导出弹窗
-├── HANDOFF.md          # 本交接与维护手册
+├── index.html                   # 主入口：12 个顶部页签 + 宝可梦深度档案弹窗 + 高清灯箱 + 导入导出弹窗
+├── HANDOFF.md                   # 本交接与维护手册
+├── README.md                    # GitHub 首页说明 + 朋友服务器 Nginx/cron 自动同步镜像教程
+├── .nojekyll                    # 跳过 GitHub Pages Jekyll 构建
+├── .gitignore                   # 忽略临时源码 app.*.js、日志与编辑器文件
+├── .github/workflows/deploy.yml # push main 自动跑 node scripts/verify.js 并发布纯静态产物到 GitHub Pages
 ├── css/
-│   └── styles.css      # 全部样式与 5 套主题变量（light 默认 / green / sepia / sky / dark）
+│   └── styles.css               # 全部样式与 5 套主题变量（light 默认 / green / sepia / sky / dark）
 ├── js/
-│   ├── data-dex.js     # window.PC_DEX (880 形态) + window.PC_MOVE_ZH (426 招式简中译名)
-│   ├── data-weights.js # window.PC_WEIGHT_DATA (18×18 属性克制表 + 880 形态 Lv.100 招式配置)
-│   ├── data-engine.js  # window.PC_ENGINE_DATA (v0.6.292 真实敌池：64 Boss / 332 对战塔 / 6 区野怪+守卫 / 307 状态招式 / single & TEAM_APART)
-│   ├── data-guides.js  # window.PC_GUIDES (全部 16 份攻略长图的结构化简中数据，含地下通道挖矿一图流)
-│   ├── scoring.js      # window.PCScoring (v2 实机引擎评分：线性 HP + 64 Boss Hs() + 332 对战塔战损 + 地下全能/联防双评估)
-│   ├── app.js          # window.PCApp (主渲染、评分器、全图鉴、所有攻略页签、深度档案弹窗、灯箱、主题切换)
-│   ├── type-tools.js   # window.PCTypeTools (🛡️ 属性攻防覆盖表 + 🎯 打击面计算器，1–6 世代无特性规则)
-│   └── box-dispatch.js # window.PCBox (💻 宝可梦电脑 + 🤖 v2 3人小队 autoSwitch 协同派遣 + 实机蒙特卡洛预期层数模拟)
+│   ├── data-dex.js              # window.PC_DEX (880 形态) + window.PC_MOVE_ZH (426 招式简中译名)
+│   ├── data-weights.js          # window.PC_WEIGHT_DATA (18×18 属性克制表 + 880 形态 Lv.100 招式配置)
+│   ├── data-engine.js           # window.PC_ENGINE_DATA (v0.6.292 真实敌池：64 Boss / 332 对战塔 / 6 区野怪+守卫 / 307 状态招式 / single & TEAM_APART)
+│   ├── data-guides.js           # window.PC_GUIDES (全部 16 份攻略长图的结构化简中数据，含地下通道挖矿一图流)
+│   ├── scoring.js               # window.PCScoring (v2 实机引擎评分：线性 HP + 64 Boss Hs() + 332 对战塔战损 + 地下全能/联防双评估)
+│   ├── app.js                   # window.PCApp (主渲染、评分器、全图鉴、所有攻略页签、深度档案弹窗、灯箱、主题切换、自定义精灵图源 ?sprites=)
+│   ├── type-tools.js            # window.PCTypeTools (🛡️ 属性攻防覆盖表 + 🎯 打击面计算器，1–6 世代无特性规则)
+│   └── box-dispatch.js          # window.PCBox (💻 宝可梦电脑 + 🤖 v2 3人小队 autoSwitch 协同派遣 + 一键排除4队/单队/撤销 + 实机蒙特卡洛预期层数)
 ├── scripts/
-│   └── verify.js       # 离线全量自动化校验脚本（执行 `node scripts/verify.js`）
-└── assets/             # 16 张当前在用高清攻略原图（0 冗余文件）
+│   └── verify.js                # 离线全量自动化校验脚本（执行 `node scripts/verify.js`）
+└── assets/                      # 16 张当前在用高清攻略原图（0 冗余文件）
 ```
 
 ### `PC_DEX` 单行数组字段约定（[js/data-dex.js](js/data-dex.js)）
@@ -78,8 +82,9 @@ pokecatch-guide-zh/
   - `js/data-weights.js` 已同步修复花蓓蓓/花叶蒂/花洁夫人全花色、彩粉蝶全 19 种花纹、雌性高傲雉鸡与火炎狮及晴天樱花儿共 34 个形态的 100 级进攻招式池。
 - **宝可梦电脑、动态闪光加成 & 地下探险**：
   - 全员（含传说、幻之、洛托姆、超级进化）均已开放异色形态与独立普通/异色录入、独立 Rank（★0–★5）；**评分器、深度档案弹窗与宝可梦电脑已全面打通 6 地区异色图鉴动态加成**（每满 10% 提供 +2%，最高 +20%；超级进化按原形态所属地区计算，与游戏源码 `shinyStat` 一致），并在评分器顶部提供「按地区异色图鉴 / 统一 +20% / 统一 +10% / 无闪光」四档即时切换。
-  - **远古区（Ancient）敌池已同步为 `龙 / 格斗 / 妖精`**（覆盖 `scoring.js`、`box-dispatch.js` 与 `undergroundGuideRank5` v0.6.251）；妖精阿尔宙斯（`#49317`）同步上榜远古区 #1 与火山区 #4。
-  - 地下智能派遣使用矩形匈牙利算法联合分配 4 个探险位，遵守每队最多 1 只超级（按 `entry.isMega` 判定），并结合 `undergroundGuideRank5` 做层数校准；「⛏️ 地下探险 → 🚀 起始层数选择指南」已内置 12/16 单趟碎片/耗时/晶洞速查矩阵。
+  - **远古区（Ancient）敌池已同步为 `龙 / 格斗 / 妖精`**（覆盖 `data-engine.js`、`scoring.js`、`box-dispatch.js`、`undergroundGuideRank5` 与 `undergroundOneMap`）。
+  - 地下智能派遣已由旧版线性匈牙利升级为 **v2 3人小队 `autoSwitch` 协同优化器**（贪心构建 + 替补/跨队 2-opt 调优 + 确定性实机蒙特卡洛预期层数估算，默认软优先拆分同物种并支持「严禁同物种同队」开关、一键排除 4 队 / 排除本队 / 逐步撤销）；「⛏️ 地下探险」页签包含 4 个子视图：协同派遣 & Rank 5 满阶榜、🗺️ 挖矿一图流（终局 10 队）、🚀 起始层数选择指南、Rank 0 历史榜。
+  - **自定义精灵图源（适配朋友自建私服镜像）**：`js/app.js` 精灵图按 `window.PC_SPRITE_BASE` → URL `?sprites=...`（写入 `localStorage` `pokecatch-zh-sprite-base`，`?sprites=reset` 清除）→ `pokecatch-online.pages.dev` → PokeAPI → 离线属性色徽标 依次降级。
 
 ---
 
@@ -88,10 +93,11 @@ pokecatch-guide-zh/
 ### A. 解析游戏最新本体源码（`app.<hash>.js` 或 `.json`）
 用户可在游戏页 Chrome F12 → `源代码/来源` → `pokecatch-online.app/bundle/` 右键另存 `app.<hash>.js` 到工作区。
 - **查看最新更新日志**：在源码中搜索 `CHANGELOG = [` 截取上次同步版本之前的内容即可获取全部中/英/法更新日志。
-- **提取全量精确数据**：在 Node.js（Windows 沙箱中 Python 不可用，统一用 `node`）中截取源码从开头到 `a.Mega = function()` 之前，末尾拼接 `window.__POKE = a; })();`，配极简 DOM/localStorage/Fetch/AbortController/NodeFilter/LANG_PICK stub 放进 `vm.runInNewContext`，即可直接读取：
-  - `POKE.Game.DEX`（全形态、种族值、属性、`mega` 标记）
-  - `POKE.Game.tierIndex(id)`（精确稀有度：`0:common, 1:uncommon, 2:rare, 3:legendary, 4:unique, 5:supreme`）
-  - `POKE.MOVES` 与形态专属招式覆写表（如 `55501` 达摩模式、新阿尔宙斯石板等）
+- **提取全量精确数据 & 实机引擎模拟**：在 Node.js（Windows 沙箱中 Python 不可用，统一用 `node`）中截取源码从开头到 `a.Sfx = new Proxy({` 之前（覆盖 `Game`、`Mega`、`Adventure`、`Underground`、`Tower`、`LegendZones`、`MegaRaid` 全部玩法模块），末尾拼接 `window.__POKE = a; })();`，配极简 DOM（含 `createTreeWalker`、`MutationObserver`）/localStorage/Fetch/AbortController/NodeFilter/`LANG_PICK: { pref:'en', lang:'en', LANGS:['fr','en','es'] }` stub，并将 `setInterval: () => 0`、`setTimeout(fn, 0) -> setImmediate(fn)`，放进 `vm.runInNewContext`，即可直接读取并生成 `js/data-dex.js`、`js/data-weights.js` 与 `js/data-engine.js`：
+  - `POKE.Game.DEX`（全形态、种族值、属性、`mega` 标记）、`POKE.Game.tierIndex(id)`（精确稀有度：`0:common, 1:uncommon, 2:rare, 3:legendary, 4:unique, 5:supreme`）
+  - `POKE.MOVES`、`POKE.Game.movePower` / `moveAcc`、`POKE.STATUS.MOVES`（307 只非伤害状态招式）
+  - `POKE.Underground.guardsOf(theme)` & 1–6 世代最终进化野怪池、`POKE.LegendZones.ZONES` + `POKE.MegaRaid.BOSSES`（64 Boss + `burst` + `eliteKnobs`）、332 对战塔敌池、`POKE.FORMS.single(id)` 与 `POKE.CONFIG.TEAM_APART`
+  - 甚至可直接调用 `POKE.Underground.simulate(team, theme, startFloor)` 进行原版实机蒙特卡洛验算（记得初始化 `G.load()` 并把 `G.S.dex[id] = { caught: 1, shiny: 1 }` 以开启 100% 异色图鉴 `+20%`）。
 - 注意过滤掉无需入库的 27 个未知图腾字母形态（`20101–20127`）及特殊活动皮卡丘（`90025 / 90225`）。
 
 ### B. 高清读取新版长图攻略
@@ -113,3 +119,4 @@ pokecatch-guide-zh/
 - 终端为 **Windows PowerShell 5.1**：不要使用 `&&` / `||` 连接命令（改用 `;`）；复杂 Node 脚本请写成临时 `.js` 文件再执行，避免引号转义报错。
 - 沙箱中 `python` 不可用：数据处理统一用 `node`，图片裁剪切片统一用 PowerShell `System.Drawing`。
 - 若需从 `C:\Users\41670\Downloads` 复制文件，沙箱内会 `Access is denied`，仅对纯 `Copy-Item` 命令申请 `BypassSandbox: true`，其余切片与脚本全部在沙箱内执行。
+- **GitHub 推送说明**：推送需 `BypassSandbox: true`，推荐使用 `git -c http.sslBackend=openssl -c http.version=HTTP/1.1 push`（避开 Windows Schannel 握手异常）。用户日常使用 TUN + 规则模式，若推送时出现 `TLS connect error: unexpected eof while reading`，提示用户临时切到代理全局模式后再推即可；推送至 `main` 后 GitHub Actions 会自动跑 `verify.js` 并在 ~30 秒内发布至 `https://ze7tz.github.io/pokecatch-guide-zh/`。

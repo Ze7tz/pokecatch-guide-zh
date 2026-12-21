@@ -1,0 +1,18 @@
+# 系统与编辑器垃圾文件
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# 临时日志与导出
+*.log
+*.tmp
+_site/
+tmp/
+temp/
+
+# 临时抓取的游戏源码（勿提交）
+app.*.js

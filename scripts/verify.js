@@ -1,0 +1,123 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.resolve(__dirname, '..');
+
+// 1. Check all files referenced in index.html & collect all HTML IDs
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+  const cleanRef = m[1].split(/[?#]/)[0];
+  if (!cleanRef || /^(https?:|data:|mailto:|javascript:)/i.test(cleanRef)) continue;
+  const p = path.join(root, cleanRef);
+  if (!fs.existsSync(p)) throw new Error('Missing referenced file: ' + m[1]);
+}
+const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+
+// Check every $('id') in app.js, type-tools.js, and box-dispatch.js exists in index.html
+for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js']) {
+  const srcCode = fs.readFileSync(path.join(root, fname), 'utf8');
+  const missingIds = [...new Set([...srcCode.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]))].filter(id => !htmlIds.has(id));
+  if (missingIds.length) throw new Error('Missing DOM IDs referenced in ' + fname + ': ' + missingIds.join(', '));
+  new vm.Script(srcCode, { filename: fname });
+}
+
+// 2. Execute all JS data & scoring scripts in a clean sandbox
+const sandbox = { window: {}, console };
+sandbox.window = sandbox;
+for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-guides.js', 'js/scoring.js']) {
+  vm.runInNewContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox, { filename: f });
+}
+
+// 3. Validate guide IDs and all active guide assets (zero orphan assets!)
+const dexMap = new Map(sandbox.PC_DEX.map(d => [d[0], d]));
+const g = sandbox.PC_GUIDES;
+const allGuideKeys = Object.keys(g);
+const usedAssets = new Set();
+for (const k of allGuideKeys) {
+  if (!g[k]?.image) continue;
+  if (!fs.existsSync(path.join(root, g[k].image))) throw new Error('Missing image: ' + g[k].image);
+  usedAssets.add(path.basename(g[k].image));
+}
+const diskAssets = fs.readdirSync(path.join(root, 'assets'));
+const orphanAssets = diskAssets.filter(f => !usedAssets.has(f));
+if (orphanAssets.length) throw new Error('Orphan assets found in assets/: ' + orphanAssets.join(', '));
+
+// Verify all data-lightbox keys in index.html exist in app.js LIGHTBOX_MAP
+const appCode = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+for (const m of html.matchAll(/data-lightbox="([^"]+)"/g)) {
+  if (!new RegExp('\\b' + m[1] + '\\s*:').test(appCode)) {
+    throw new Error('Missing LIGHTBOX_MAP key: ' + m[1]);
+  }
+}
+
+// Validate every Pokémon ID referenced across all guides
+const assertDexId = (id, ctx) => {
+  if (!dexMap.has(id)) throw new Error(`Missing Pokémon ID ${id} in ${ctx}`);
+};
+
+const legIds = new Set();
+for (const t of g.legendaryTiers.tiers) {
+  for (const it of t.items) {
+    assertDexId(it.id, 'legendaryTiers');
+    if (legIds.has(it.id)) throw new Error('Duplicate legendary ID: ' + it.id);
+    legIds.add(it.id);
+  }
+}
+for (const it of [...g.megaTop20.items, ...g.megaTop20.nextUp]) assertDexId(it.id, 'megaTop20');
+for (const it of [...g.arceusGuide.shieldAttackersNonLeg, ...g.arceusGuide.shieldAttackersLeg]) assertDexId(it.id, 'arceusGuide');
+for (const tm of g.arceusGuide.teams) for (const mid of tm.members) assertDexId(mid, 'arceusGuide.teams');
+for (const s of g.investmentTiers.sections) for (const it of s.items) assertDexId(it.id, 'investmentTiers');
+for (const z of g.undergroundGuide.zones) for (const it of [...z.best, ...z.noLeg]) assertDexId(it.id, 'undergroundGuide');
+for (const z of g.undergroundGuideRank5.zones) {
+  for (const it of [...z.best, ...z.noLeg, ...(z.bestMega || [])]) assertDexId(it.id, 'undergroundGuideRank5');
+}
+for (const st of g.megaStoneFinder.story) for (const id of st.ids) assertDexId(id, 'megaStoneFinder.story');
+for (const arr of [g.megaStoneFinder.wildDrops, g.megaStoneFinder.raids, g.megaStoneFinder.mapSpots, g.megaStoneFinder.goalsAndOther, g.megaStoneFinder.azIndex]) {
+  for (const it of arr) assertDexId(it.id, 'megaStoneFinder');
+}
+for (const tr of g.tastesGuide.furfrouTrims) assertDexId(tr.id, 'tastesGuide.furfrouTrims');
+for (const bid of g.shinyLegendaryMegaRaids.bosses) assertDexId(bid, 'shinyLegendaryMegaRaids.bosses');
+for (const sec of g.shinyLegendaryMegaRaids.sections) {
+  for (const t of sec.tiers) {
+    for (const it of t.items) assertDexId(it.id, 'shinyLegendaryMegaRaids.' + sec.key);
+  }
+}
+
+// 4. Test scoring engine across all forms & 5 rarities
+const pokemon = sandbox.PC_DEX.map(([id, zh, en, fr, slug, gen, slots, stats, finalEvo, gemRarity, spriteBounds, baseId, legendary, spriteId, isMega]) => ({
+  id, name: zh, en, generation: gen, slots, stats, finalEvolution: Boolean(finalEvo), gemRarity,
+  baseId: baseId ?? undefined, legendary: Boolean(legendary), spriteId: spriteId ?? undefined, isMega: Boolean(isMega),
+}));
+const pokeMap = new Map(pokemon.map(p => [p.id, p]));
+for (const p of pokemon) {
+  const base = p.baseId ? pokeMap.get(p.baseId) : null;
+  p.regionGen = Math.max(1, Math.min(6, (base ? base.generation : p.generation) || 1));
+}
+// Verify dynamic regional shiny bonus (Legendaries + Mega base-region)
+sandbox.PCScoring.setShinyConfig({ mode: 'shinydex', shinyDexPct: [70, 60, 60, 60, 70, 20] });
+const wkInfo = sandbox.PCScoring.getShinyInfo(pokeMap.get(64602)); // White Kyurem (Legendary, Unova 70% -> +14%)
+const mgInfo = sandbox.PCScoring.getShinyInfo(pokeMap.get(74451)); // Mega Garchomp (Mega, Sinnoh 60% -> +12%)
+if (wkInfo.bonusPct !== 14) throw new Error('Expected White Kyurem shiny bonus +14%, got +' + wkInfo.bonusPct + '%');
+if (mgInfo.bonusPct !== 12 || mgInfo.regionGen !== 4) throw new Error('Expected Mega Garchomp Sinnoh +12%, got gen=' + mgInfo.regionGen + ' +' + mgInfo.bonusPct + '%');
+sandbox.PCScoring.setShinyConfig({ mode: 'shinydex', shinyDexPct: [50, 50, 50, 50, 50, 50] });
+const typeKeys = new Map([[4,'poison'],[13,'electric'],[7,'bug'],[18,'fairy'],[9,'steel'],[14,'psychic'],[8,'ghost'],[11,'water'],[5,'ground'],[17,'dark'],[2,'fighting'],[3,'flying'],[12,'grass'],[16,'dragon'],[10,'fire'],[15,'ice'],[1,'normal'],[6,'rock']]);
+const rarities = ['supreme', 'legendary', 'rare', 'uncommon', 'common'];
+
+const resByScope = {};
+for (const scope of ['boss', 'underground', 'tower']) {
+  resByScope[scope] = sandbox.PCScoring.buildWeightedRankings(scope, sandbox.PCScoring.defaultWeights[scope], pokemon, sandbox.PC_WEIGHT_DATA, typeKeys, rarities);
+  const top3 = [...resByScope[scope].scores.entries()].sort((a, b) => b[1].rating - a[1].rating).slice(0, 3).map(([id, r]) => dexMap.get(id)[1] + '(' + r.rating.toFixed(1) + ')');
+  console.log(scope.toUpperCase(), 'Top 3:', top3.join(', '));
+}
+
+const eligible = pokemon.filter(p => p.finalEvolution && resByScope.underground.scores.has(p.id));
+const teams = sandbox.PCScoring.allocateUndergroundTeams(eligible, resByScope.underground.scores);
+const speciesUsed = new Set(teams.flat().map(x => x.entry.baseId ?? x.entry.id));
+
+console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
+console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);
+console.log('Guides:', allGuideKeys.length, '| Active assets:', diskAssets.length, '(0 orphans) | DOM IDs & Lightbox: 0 missing');
+console.log('ALL OFFLINE CHECKS PASSED!');

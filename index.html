@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PokéCatch 简体中文全攻略整合站</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
+  </script>
+  <link rel="stylesheet" href="css/styles.css?v=0.6.28">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">💎</div>
+        <div>
+          PokéCatch 简体中文攻略站
+          <span class="brand-sub">v0.6.28 在线 / 离线通用版 · 至尊宝石 &amp; 超级进化 · 880 形态全图鉴</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="theme-switcher" id="theme-switcher" role="group" aria-label="主题色切换">
+          <button type="button" class="theme-btn" data-theme-val="light" title="极简白">
+            <span class="theme-swatch" style="background:#ffffff;"></span>白昼
+          </button>
+          <button type="button" class="theme-btn" data-theme-val="green" title="豆沙护眼绿">
+            <span class="theme-swatch" style="background:#c7e5cb;"></span>护眼绿
+          </button>
+          <button type="button" class="theme-btn" data-theme-val="sepia" title="羊皮暖纸">
+            <span class="theme-swatch" style="background:#efe4ce;"></span>暖纸
+          </button>
+          <button type="button" class="theme-btn" data-theme-val="sky" title="晴空浅蓝">
+            <span class="theme-swatch" style="background:#cbe4fc;"></span>晴空蓝
+          </button>
+          <button type="button" class="theme-btn" data-theme-val="dark" title="深空暗夜">
+            <span class="theme-swatch" style="background:#0f172a;"></span>暗夜
+          </button>
+        </div>
+      </div>
+      <nav class="main-nav" id="main-nav" aria-label="攻略导航">
+        <button type="button" class="nav-tab active" data-tab="tab-scorer">💎 宝石评分器</button>
+        <button type="button" class="nav-tab" data-tab="tab-box">💻 宝可梦电脑</button>
+        <button type="button" class="nav-tab" data-tab="tab-underground">⛏️ 地下探险</button>
+        <button type="button" class="nav-tab" data-tab="tab-legendary">👑 传说/Boss</button>
+        <button type="button" class="nav-tab" data-tab="tab-mega">⚡ 超级进化</button>
+        <button type="button" class="nav-tab" data-tab="tab-invest">🌟 稀有/罕见</button>
+        <button type="button" class="nav-tab" data-tab="tab-farming">💰 挂机刷取</button>
+        <button type="button" class="nav-tab" data-tab="tab-berry">🫐 树果刷取</button>
+        <button type="button" class="nav-tab" data-tab="tab-tastes">🍬 口味/方块</button>
+        <button type="button" class="nav-tab" data-tab="tab-typechart">🛡️ 属性表</button>
+        <button type="button" class="nav-tab" data-tab="tab-coverage">🎯 打击面</button>
+        <button type="button" class="nav-tab" data-tab="tab-pokedex">📖 全图鉴</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. 交互式宝石梯队评分器 -->
+    <section id="tab-scorer" class="tab-panel active">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.28 本体数据 · 880 形态 · 全员动态闪光加成</span></h1>
+            <p class="hero-desc">直接同步游戏 v0.6.28 本体数据：收录全 880 形态（含妖精石板阿尔宙斯、50 只超级进化与至尊宝石 9 属性体系）、全员（含传说宝可梦与超级进化）按本体所属地区异色图鉴动态计算闪光加成（0%–20%），支持实时调整权重、计算三大玩法评分与地下六区最优配队。</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact" id="btn-export-custom">📤 导出自定义</button>
+            <button type="button" class="btn compact" id="btn-import-custom">📥 导入配置</button>
+            <button type="button" class="btn compact" id="btn-reset-custom">↺ 恢复系统推荐</button>
+          </div>
+        </div>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
+          <div class="pill-group" id="rarity-nav" aria-label="宝石稀有度"></div>
+          <div class="pill-group" id="activity-nav" aria-label="游戏玩法"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="board-title">宝石属性梯度表</h2>
+            <p class="section-sub" id="board-subtitle">点击任意宝可梦查看详细数据与招式；点击属性表头可查看攻防克制表。</p>
+          </div>
+          <div class="pill-group">
+            <select id="scorer-shiny-mode" aria-label="闪光加成模式" title="控制评分器与宝可梦档案的闪光属性加成；选择「按地区异色图鉴」时自动读取你在「💻 宝可梦电脑」中设置的 6 地区异色图鉴完成度（全员含传说与超级均生效）" style="padding:5px 8px;font-size:0.82rem;">
+              <option value="shinydex">✨ 按地区异色图鉴（0–20%）</option>
+              <option value="flat20">✨ 全员满闪（统一 +20%）</option>
+              <option value="flat10">✨ 统一闪光（+10%）</option>
+              <option value="none">⚪ 无闪光（+0% 基础）</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface);" title="开启后在稀有/罕见宝石梯队中隐藏超级进化，方便单独对比常规宝可梦投资">
+              <input type="checkbox" id="scorer-exclude-mega"> 仅看非超级
+            </label>
+            <button type="button" class="btn compact" id="weight-toggle" aria-expanded="false">⚙️ 自定义种族值权重</button>
+            <details class="menu" id="columns-menu">
+              <summary class="btn compact">🎛️ 显示属性列</summary>
+              <div class="menu-panel" id="column-options"></div>
+            </details>
+            <button type="button" class="btn compact" id="scroll-left" title="向左滚动">‹</button>
+            <button type="button" class="btn compact" id="scroll-right" title="向右滚动">›</button>
+          </div>
+        </div>
+
+        <div id="weight-panel" class="weight-panel" hidden>
+          <div class="section-head" style="margin-bottom:6px;">
+            <strong id="weight-heading">种族值权重设置</strong>
+            <button type="button" class="btn compact" id="reset-weights">恢复默认权重</button>
+          </div>
+          <div id="weight-fields" class="weight-fields"></div>
+          <p class="section-sub" style="margin:0;">修改任意权重后，全图鉴 880 形态评分、梯队排位与地下六区推荐都会立即重新计算（Boss 与地下探险不计速度）。</p>
+        </div>
+
+        <div id="selection-bar" class="selection-bar" hidden></div>
+
+        <div class="board-scroll" id="board-scroll">
+          <table id="board" aria-label="宝石梯队表"></table>
+        </div>
+        <p class="section-sub" style="margin-top:10px;">提示：可直接拖拽宝可梦卡片调整同属性列中的 S/A/B/C 排位，或在「全图鉴查询」弹窗中点击「放入宝石梯队」；你的自定义修改会自动保存在本地浏览器中。</p>
+
+        <details class="accordion">
+          <summary>📘 系统推荐梯队（S 至 C）的详细计算规则说明</summary>
+          <p><strong>评分标准化：</strong>每种玩法都有独立的种族值权重。每只宝可梦下方显示的评分 = 100 ×（该宝可梦原始得分 ÷ 当前玩法全稀有度最高原始得分），最高者恒为 100 分。</p>
+          <p><strong>动态闪光加成规则（全员含传说 &amp; 超级）：</strong>游戏现已开放全员异色（含传说、幻之与超级进化），不再固定为 +10% 且传说宝可梦同样享受加成！按该物种<strong>本体所属地区</strong>的异色图鉴完成度每满 10% 提供 +2% 全属性加成（最高 +20%，超级进化按原形态所属地区计算，如超级烈咬陆鲨归属神奥）。默认模式直接联动「💻 宝可梦电脑」中的 6 地区滑块，也可在评分器上方切换「全员满闪 +20% / 统一 +10% / 无闪光」进行横向对比。</p>
+          <p><strong>100 级招式与伤害估算：</strong>采用 PokéCatch Online 100 级可学进攻招式（含退化形态继承招式）及其游戏内有效威力与命中率。按 100 级攻击中性目标（双防 100）估算，并计入 ×1.5 本系加成（STAB）。</p>
+          <p><strong>基础耐久（坦度）：</strong>公式为 <code>13 × √(加权HP) × (加权防御 + 加权特防) / 2</code>；若拥有任意属性免疫，基础耐久额外 +7.5%。</p>
+          <p><strong>Boss 模式：</strong>输出取最强本系招式 + 10% 第二属性最强本系招式（若有），忽略速度。同时叠加最高期望异常状态加成：灼伤/中毒基础系数 20%、冰冻 15%、麻痹/睡眠 10%、混乱 5%（按命中率与触发率加权，混乱可与主异常叠加）。</p>
+          <p><strong>对战塔模式：</strong>双本系时按 60% / 40% 权重计算最强双本系，单本系按 85%；另取前三个不同属性的非本系补盲招式，依次加权 15% / 10% / 5%。速度以 92 为基准，每高出或低于基准完整 15%，进攻 +5% 或耐久 −5%（上限 ±15%，即 ±3 档）。</p>
+          <p><strong>地下探险模式：</strong>基础输出取 80% 最强招式 + 20% 次强两属性招式均值。区域防御修正 = <code>30% × (1 − 受击平均倍率)</code>；区域进攻修正 = <code>30% × (加权伤害比 − 1)</code>（取 60% 平均比 + 40% 最差对位比），均限制在 ±30%。耐久决定一半的区域进攻得分（低于 100 耐久点按比例缩放，满 100 全额计入）。总分 = (区域耐久 + 区域进攻)，最后每有一个 ×2 弱点乘以 0.75、每有一个 ×4 弱点乘以 0.50。</p>
+        </details>
+      </div>
+
+      <!-- 地下探险模式专属：匈牙利算法六区不重复智能配队 -->
+      <div class="card" id="zone-alloc-section" hidden>
+        <div class="section-head">
+          <div>
+            <h2>🧭 地下探险每日六区最优配队（匈牙利算法）</h2>
+            <p class="section-sub">每个主题区最多分配 10 只最终进化宝可梦，跨形态同物种全局仅出场 1 次，以最大化六区总评分。</p>
+            <p class="section-sub" id="zone-plan-score" style="color:var(--emerald);font-weight:700;"></p>
+          </div>
+          <div class="pill-group">
+            <select id="zone-rarity-filter" aria-label="筛选配队稀有度">
+              <option value="all">全部稀有度参与分配</option>
+              <option value="active">仅限当前选中稀有度</option>
+            </select>
+          </div>
+        </div>
+        <div id="zone-alloc-grid" class="zone-alloc-grid"></div>
+      </div>
+    </section>
+
+    <!-- 2. 传说宝石升星榜 & 阿尔宙斯世界 Boss 攻略 -->
+    <section id="tab-legendary" class="tab-panel">
+      <div class="filters-bar" style="margin-bottom:14px;">
+        <div class="pill-group">
+          <button type="button" class="btn compact active" data-leg-sub="tiers">👑 传说宝石榜（v0.6.01 · 86 只）</button>
+          <button type="button" class="btn compact" data-leg-sub="arceus">🌟 阿尔宙斯世界 Boss 攻略</button>
+          <button type="button" class="btn compact" data-leg-sub="zygarde">🧬 基格尔德细胞攻略（v0.6.22）</button>
+        </div>
+      </div>
+
+      <div id="leg-sub-tiers">
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>👑 传说宝可梦宝石梯队榜（满阶 ★5） <span class="version-pill" id="leg-ver"></span></h1>
+              <p class="hero-desc">优先把哪只传说升满 ★5 · 涵盖精英联盟（LG）、精英传说战（EL）与地下探险（UG）· 卡洛斯 7 新传说已加入</p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="legendary">🖼️ 查看高清原图</button>
+          </div>
+          <div class="callout" id="leg-summary"></div>
+          <div class="changes-grid" id="leg-changes"></div>
+        </div>
+
+        <div class="card">
+          <div class="filters-bar">
+            <input type="search" id="leg-search" placeholder="搜索传说宝可梦（中文 / 英文）…">
+            <select id="leg-type-filter">
+              <option value="">全部宝石属性</option>
+            </select>
+            <select id="leg-tier-filter">
+              <option value="">全部梯队（S – F）</option>
+              <option value="S">S 档 · 优先满阶</option>
+              <option value="A">A 档 · 非常强力</option>
+              <option value="B">B 档 · 表现良好</option>
+              <option value="C">C 档 · 特定场合</option>
+              <option value="D">D 档 · 性价比较低</option>
+              <option value="F">F 档 · 建议跳过</option>
+            </select>
+            <div class="pill-group" style="font-size:0.78rem;color:var(--text-muted);">
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#fbbf24;"></span> LG 精英联盟</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#c084fc;"></span> EL 精英传说战</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;"></span> UG 地下探险</span>
+            </div>
+          </div>
+          <div id="leg-tiers-container"></div>
+          <div class="footnote" id="leg-footnote"></div>
+        </div>
+      </div>
+
+      <div id="leg-sub-arceus" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🌟 阿尔宙斯世界 Boss 新手攻略 <span class="version-pill" id="arc-ver"></span></h1>
+              <p class="hero-desc">护盾伤害机制、捕获阶段避坑要点与 6 套实测高胜率阵容（★0 满级模拟）</p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="arceus">🖼️ 查看高清原图</button>
+          </div>
+        </div>
+        <div class="arceus-steps" id="arc-steps"></div>
+        <div class="arceus-split">
+          <div class="card" style="margin-bottom:0;">
+            <h2 style="margin:0 0 8px;">⚔️ 第一阶段：击破护盾</h2>
+            <p class="section-sub" id="arc-shield-note" style="margin-bottom:12px;"></p>
+            <div id="arc-shield-bars" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+            <strong style="font-size:0.84rem;">最佳破盾高攻手（非传说 · 基础攻/特攻）</strong>
+            <div class="tc-matches-grid" id="arc-nonleg-atk" style="margin:8px 0 12px;"></div>
+            <strong style="font-size:0.84rem;">最佳破盾高攻手（传说）</strong>
+            <div class="tc-matches-grid" id="arc-leg-atk" style="margin-top:8px;"></div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <h2 style="margin:0 0 8px;">🎯 第二阶段：捕获阿尔宙斯</h2>
+            <div id="arc-catch-tips" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🏆 实测高胜率捕获阵容（Lv.100 · ★0）</h2>
+              <p class="section-sub">点击任意宝可梦查看详细招式与种族值</p>
+            </div>
+          </div>
+          <div class="arceus-teams-grid" id="arc-teams"></div>
+          <div class="footnote" id="arc-footnote"></div>
+        </div>
+      </div>
+
+      <div id="leg-sub-zygarde" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🧬 基格尔德细胞（Zygarde Cells）刷取攻略 <span class="version-pill" id="zyg-ver"></span></h1>
+              <p class="hero-desc" id="zyg-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="zygarde">🖼️ 查看高清原图</button>
+          </div>
+          <div class="changes-grid" id="zyg-rules"></div>
+          <div class="callout info" id="zyg-howlong"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📍 最佳卡洛斯刷取章节排行（按每小时细胞期望）</h2>
+              <p class="section-sub">打完最后一条野生道路后立即重开章节，按速推队每步约 3.4 秒测算</p>
+            </div>
+          </div>
+          <div class="zyg-places-list" id="zyg-places"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>💡 核心效率技巧与避坑提醒</h2>
+              <p class="section-sub">注意：刷细胞期间切勿使用榴石果（宝可梦群仅判定 1 次）</p>
+            </div>
+          </div>
+          <div class="zyg-tips-grid" id="zyg-tips"></div>
+          <div class="footnote" id="zyg-footnote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2B. ⚡ 超级进化（Top 20 · 42 超级石指南 · 超级团体战概率） -->
+    <section id="tab-mega" class="tab-panel">
+      <div class="filters-bar" style="margin-bottom:14px;">
+        <div class="pill-group">
+          <button type="button" class="btn compact active" data-mega-sub="top20">🏆 超级 Top 20（强度榜）</button>
+          <button type="button" class="btn compact" data-mega-sub="shinyRaids">✨ 异色传说超级团战榜（v0.6.247）</button>
+          <button type="button" class="btn compact" data-mega-sub="stones">💎 42 颗超级石指南（v0.6.25）</button>
+          <button type="button" class="btn compact" data-mega-sub="raids">⚔️ 超级团体战机制与概率（v0.6.25）</button>
+        </div>
+      </div>
+
+      <div id="mega-sub-top20">
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>⚡ 最强超级进化 Top 20（★5 精英传说 + 地下双项榜） <span class="version-pill" id="mega-ver"></span></h1>
+              <p class="hero-desc">在精英传说战（EL）与地下探险（UG）表现最出色的 20 只超级进化宝可梦 · 12 月 13 日剔除精英联盟重算版</p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="mega">🖼️ 查看高清原图</button>
+          </div>
+          <div class="callout" id="mega-summary"></div>
+          <div class="changes-grid" id="mega-rules"></div>
+        </div>
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🏆 超级进化 Top 20 综合排行</h2>
+              <p class="section-sub">卡片标注宝石稀有度与是否占用传说位；非传说超级直接使用对应稀有/罕见宝石升阶 · 点击卡片查看详细招式</p>
+            </div>
+            <div class="pill-group" style="font-size:0.78rem;color:var(--text-muted);">
+              <span><b style="color:#c084fc;">●</b> EL 精英传说战</span>
+              <span><b style="color:#34d399;">●</b> UG 地下探险</span>
+            </div>
+          </div>
+          <div class="invest-grid" id="mega-grid"></div>
+          <div class="mega-next-row" id="mega-next"></div>
+          <div class="footnote" id="mega-footnote"></div>
+        </div>
+      </div>
+
+      <div id="mega-sub-shinyRaids" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>✨ 异色传说超级团体战梯队榜（8 大 ✦ Boss） <span class="version-pill" id="slm-ver"></span></h1>
+              <p class="hero-desc" id="slm-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="shinyLegMega">🖼️ 查看高清原图</button>
+          </div>
+          <div class="slm-boss-row" id="slm-bosses"></div>
+          <div class="callout info" id="slm-method"></div>
+        </div>
+
+        <div class="card">
+          <div class="filters-bar" style="margin-bottom:12px;">
+            <input type="search" id="slm-search" placeholder="搜索参战宝可梦（中文 / 英文，如 青铜钟、勾魂眼、帝牙卢卡）…">
+            <div class="pill-group" id="slm-cat-pills">
+              <button type="button" class="btn compact active" data-slm-cat="all">全部分组（110 只）</button>
+              <button type="button" class="btn compact" data-slm-cat="nonMega">⚔️ 常规主力 Top 50</button>
+              <button type="button" class="btn compact" data-slm-cat="mega">⚡ 超级进化 Top 40</button>
+              <button type="button" class="btn compact" data-slm-cat="legendary">👑 传说 Top 20</button>
+            </div>
+          </div>
+          <div id="slm-sections"></div>
+          <div class="footnote" id="slm-footnote"></div>
+        </div>
+      </div>
+
+      <div id="mega-sub-stones" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>💎 超级石获取完全指南（全 42 种 · 含普通/异色共 84 颗） <span class="version-pill" id="ms-ver"></span></h1>
+              <p class="hero-desc">已同步 v0.6.25 修正掉率与 v0.6.252 全渠道防非保底：野生掉落、地图隐藏点、超级团体战、推币机 3,300 次及至尊晶洞 10%</p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="megaStones">🖼️ 查看高清原图</button>
+          </div>
+          <div class="changes-grid" id="ms-rules"></div>
+          <div class="callout" id="ms-legendary-note"></div>
+        </div>
+
+        <div class="card">
+          <div class="filters-bar" style="margin-bottom:10px;">
+            <input type="search" id="ms-search" placeholder="搜索超级宝可梦、超级石或地点（如 耿鬼、路卡利欧、雨天、常磐森林）…">
+            <div class="pill-group" id="ms-cat-pills">
+              <button type="button" class="btn compact active" data-ms-cat="all">全部渠道</button>
+              <button type="button" class="btn compact" data-ms-cat="story">🎁 卡洛斯主线</button>
+              <button type="button" class="btn compact" data-ms-cat="wild">🌿 野生掉落</button>
+              <button type="button" class="btn compact" data-ms-cat="raid">⚡ 超级团体战</button>
+              <button type="button" class="btn compact" data-ms-cat="spot">❓ 地图隐藏点</button>
+              <button type="button" class="btn compact" data-ms-cat="goal">🏆 目标/晶洞/设施</button>
+            </div>
+          </div>
+          <p class="section-sub" id="ms-filter-count" style="margin:0 0 12px;"></p>
+          <div id="ms-sections"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🔎 A–Z 全 42 种超级石速查索引</h2>
+              <p class="section-sub">🎁 卡洛斯主线 · 🌿 野生掉落 · ⚡ 超级团体战 · ❓ 地图隐藏点 · ⭐ Rank 5 · 🗼 对战塔 · 🥚 孵蛋 · 🏡 培育屋 · 🎰 赌场 · 💎 至尊晶洞（点击打开宝可梦档案）</p>
+            </div>
+          </div>
+          <div id="ms-az-grid" class="ms-az-grid"></div>
+          <div class="footnote" id="ms-footnote"></div>
+        </div>
+      </div>
+
+      <div id="mega-sub-raids" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>⚔️ 超级团体战（Mega Raids）机制与出货概率 <span class="version-pill" id="mr-ver"></span></h1>
+              <p class="hero-desc" id="mr-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="megaRaids">🖼️ 查看高清原图</button>
+          </div>
+          <div class="changes-grid" id="mr-rules"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>💎 单场获胜掉落与保底拆解（基础 3% 起）</h2>
+              <p class="section-sub">战败无掉落 · 普通超级只掉普通石，异色超级只掉异色石 · 每次未出货都会提升保底概率</p>
+            </div>
+          </div>
+          <div class="mr-drop-grid" id="mr-drop-flow"></div>
+          <div class="changes-grid" id="mr-drop-notes"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🎲 累计胜场拥有超级石概率表</h2>
+              <p class="section-sub" id="mr-odds-summary"></p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table" id="mr-odds-table"></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🗺️ 全部 10 场超级团体战地点与天气</h2>
+              <p class="section-sub">点击任意条目查看对应超级宝可梦档案</p>
+            </div>
+          </div>
+          <div class="ms-list" id="mr-raids-list"></div>
+          <div class="callout" id="mr-lucario-note"></div>
+          <div class="footnote" id="mr-footnote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 稀有与罕见非传说投资榜 -->
+    <section id="tab-invest" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🌟 稀有 &amp; 罕见宝可梦投资梯队榜 <span class="version-pill" id="inv-ver"></span></h1>
+            <p class="hero-desc">全游戏 396 只最终进化稀有/罕见宝可梦在 100 级 ★5 下的综合强度排名 · 点击卡片查看详细招式与能量方块推荐</p>
+          </div>
+          <button type="button" class="btn primary compact" data-lightbox="invest">🖼️ 查看高清原图</button>
+        </div>
+        <div class="callout" id="inv-summary"></div>
+        <div class="callout info">💡 <strong>v0.6.21–v0.6.23 本体最新稀有度已同步至评分器：</strong>暴鲤龙、胡地、耿鬼、电龙、大钢蛇、黑鲁加、波士可多拉、电击兽/电击魔兽、迷唇姐、巨翅飞鱼已升为「稀有」，勾魂眼/大嘴娃升为「罕见」；且 42 只非传说超级进化现已归入稀有/罕见池！实时对比请前往「💎 宝石评分器」查看。</div>
+      </div>
+      <div id="inv-sections-container"></div>
+      <div class="footnote" id="inv-footnote"></div>
+    </section>
+
+    <!-- 4. 地下探险六区模拟榜 -->
+    <section id="tab-underground" class="tab-panel">
+      <div class="filters-bar" style="margin-bottom:14px;">
+        <div class="pill-group">
+          <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 Rank 5 满阶榜（v0.6.251 · 含超级榜）</button>
+          <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（12/16 FAQ）</button>
+          <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19 · 500 层）</button>
+        </div>
+      </div>
+
+      <div id="ug-startfaq-panel" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🚀 地下探险：该从哪一层出发？ <span class="version-pill" id="sf-ver"></span></h1>
+              <p class="hero-desc" id="sf-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="undergroundStartFaq">🖼️ 查看高清原图</button>
+          </div>
+          <div class="callout" id="sf-legend"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📊 单趟总碎片收益 × 耗时 × 起始层数速查矩阵</h2>
+              <p class="section-sub">先在左侧找到你队伍常规止步的平均层数，再向右对照各起始层的单趟总战利品（碎片）、耗时与每小时速率</p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="sf-matrix" id="sf-matrix-table"></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>💎 选择「最佳起始层」时的平均单趟晶洞产出</h2>
+              <p class="section-sub">按各止步层数对应的最佳起始层计算单趟平均掉落的稀有、传说与至尊晶洞数</p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table" id="sf-geodes-table"></table>
+          </div>
+          <div class="callout info" id="sf-method" style="margin-top:14px;"></div>
+          <div class="footnote" id="sf-footnote"></div>
+        </div>
+      </div>
+
+      <div id="ug-rankings-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1><span id="ug-title">⛏️ 地下探险六大主题推荐榜（Rank 5 满阶模拟）</span> <span class="version-pill" id="ug-ver"></span></h1>
+            <p class="hero-desc" id="ug-desc">6 大探险主题从 1 层出发的平均到达层数实测排名 · 包含「综合前 8」与「无传说前 8」双榜单，已同步 v0.6.01 千层新机制</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact" id="btn-jump-hungarian">🧭 查看匈牙利算法不重复配队</button>
+            <button type="button" class="btn primary compact" id="ug-lightbox-btn" data-lightbox="undergroundRank5">🖼️ 查看高清原图</button>
+          </div>
+        </div>
+        <div class="callout" id="ug-rank-banner" hidden></div>
+        <div class="ug-update-grid">
+          <div>
+            <div class="ug-update-title" id="ug-whats-new-title">🆕 v0.6.0 地下通道 1,000 层重磅更新</div>
+            <div class="changes-grid" id="ug-whats-new" style="grid-template-columns:1fr;margin-top:8px;"></div>
+            <div class="callout" id="ug-start-tip" style="margin-top:10px;"></div>
+          </div>
+          <div class="ug-start-panel">
+            <div class="ug-update-title" id="ug-start-title"></div>
+            <div class="data-table-wrap" style="margin-top:8px;">
+              <table class="data-table" id="ug-start-table"></table>
+            </div>
+            <p class="section-sub" id="ug-start-note" style="margin-top:8px;font-size:0.78rem;"></p>
+          </div>
+        </div>
+        <div class="changes-grid" id="ug-mechanics"></div>
+      </div>
+
+      <!-- 🤖 我的电脑 · 地下探险智能派遣推荐 -->
+      <div class="card dispatch-card" id="ug-dispatch-card">
+        <div class="section-head">
+          <div>
+            <h2>🤖 我的电脑 · 地下探险智能派遣推荐 <span class="version-pill" id="dispatch-box-badge"></span></h2>
+            <p class="section-sub">读取你在「💻 宝可梦电脑」中录入的普通与异色独立个体（支持 v0.6.0 地区异色图鉴 +0%~+20% 动态加成、等阶 ×1.15^r、已解禁传说异色与超级进化），自动遵守「每队最多 1 只超级」规则组合 4 支全局总战力最高探险队。</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-dispatch-view="bays">🎯 4 探险位联合派遣</button>
+            <button type="button" class="btn compact" data-dispatch-view="all6">📊 我的电脑六区实力榜</button>
+            <button type="button" class="btn compact" id="dispatch-btn-open-box">💻 管理电脑</button>
+          </div>
+        </div>
+
+        <div id="dispatch-empty-notice" class="callout info" hidden style="margin-top:0;">
+          <strong>你还没有在宝可梦电脑中录入主力宝可梦！</strong>
+          <p style="margin:6px 0 10px;">只需勾选你拥有的宝可梦、是否异色 ✨ 以及 Rank 星级（★0–★5），这里就能为你自动算出每天 4 个地下探险位的最优不重复派遣组合。</p>
+          <div class="pill-group">
+            <button type="button" class="btn primary compact" onclick="window.PCApp.switchTab('tab-box')">💻 前往宝可梦电脑快速录入</button>
+            <button type="button" class="btn compact" id="dispatch-btn-preset">⚡ 一键载入热门主力预设体验</button>
+          </div>
+        </div>
+
+        <div id="dispatch-content" hidden>
+          <div id="dispatch-bay-controls-wrap">
+            <div class="dispatch-bay-selectors" id="dispatch-bay-selectors"></div>
+          </div>
+          <div class="dispatch-toolbar">
+            <div class="pill-group">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;">
+                每队人数
+                <select id="dispatch-team-size" style="padding:4px 8px;">
+                  <option value="3" selected>3 只（标准小队）</option>
+                  <option value="2">2 只</option>
+                  <option value="1">1 只（单核参考）</option>
+                </select>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;" title="结合 v0.6.251 Rank 5 满阶游戏引擎实战模拟层数（含超级进化与远古区妖精敌池）对理论分做平滑校准">
+                <input type="checkbox" id="dispatch-sim-boost" checked> 结合 v0.6.251 满阶模拟榜加权
+              </label>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn compact" id="dispatch-btn-clear-excl" hidden>↺ 恢复已排除</button>
+            </div>
+          </div>
+          <p id="dispatch-summary" class="section-sub" style="color:var(--emerald);font-weight:700;margin:8px 0 12px;"></p>
+          <div id="dispatch-result-grid" class="dispatch-result-grid"></div>
+        </div>
+      </div>
+
+      <div class="filters-bar">
+        <div class="pill-group" id="ug-zone-filter-pills"></div>
+      </div>
+      <div id="ug-zones-container"></div>
+      <div class="footnote" id="ug-footnote"></div>
+      </div>
+    </section>
+
+    <!-- 5. 挂机刷取攻略 & 升阶吃糖策略 -->
+    <section id="tab-farming" class="tab-panel">
+      <div class="filters-bar" style="margin-bottom:14px;">
+        <div class="pill-group">
+          <button type="button" class="btn compact active" data-farm-sub="loops">💰 挂机刷取排行（v0.6.2 · 77 循环）</button>
+          <button type="button" class="btn compact" data-farm-sub="rankCandy">🍬 升阶吃糖策略（大糖 vs 神奇糖果 · 12/18）</button>
+        </div>
+      </div>
+
+      <div id="farm-sub-loops">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>💰 自动重放挂机刷取攻略 <span class="version-pill" id="farm-ver"></span></h1>
+            <p class="hero-desc" id="farm-sub"></p>
+          </div>
+          <button type="button" class="btn primary compact" data-lightbox="farming">🖼️ 查看高清原图</button>
+        </div>
+      </div>
+
+      <div class="goals-grid" id="farm-goals"></div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="farm-cmp-title"></h2>
+            <p class="section-sub" id="farm-cmp-note"></p>
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="farm-cmp-table"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="farm-candy-title"></h2>
+            <p class="section-sub" id="farm-candy-note"></p>
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="farm-candy-table"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📊 Top 16 挂机循环每小时收益排行</h2>
+            <p class="section-sub">★ 表示上方目标推荐项 · 经验按「1 主力带 5 练级」计算</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-farm-sort="default">原图顺序</button>
+            <button type="button" class="btn compact" data-farm-sort="money">按金钱降序</button>
+            <button type="button" class="btn compact" data-farm-sort="xp">按总经验降序</button>
+            <button type="button" class="btn compact" data-farm-sort="candy">按糖果经验降序</button>
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="farm-loops-table"></table>
+        </div>
+        <div class="footnote" id="farm-footnote"></div>
+      </div>
+      </div>
+
+      <div id="farm-sub-rankCandy" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🍬 升阶吃糖攻略：大号经验糖果 vs 神奇糖果 <span class="version-pill" id="rc-ver"></span></h1>
+              <p class="hero-desc" id="rc-sub"></p>
+            </div>
+            <button type="button" class="btn primary compact" data-lightbox="rankUpCandy">🖼️ 查看高清原图</button>
+          </div>
+          <div class="arceus-steps" id="rc-steps" style="margin-top:12px;"></div>
+          <div class="callout" id="rc-summary"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📊 各等阶（★1–★5）改吃神奇糖果的等级切点</h2>
+              <p class="section-sub">棕色 = 大号经验糖果 · 斜纹区间 = 弹性选择区（3–8 颗大糖） · 金色竖线 = 推荐平衡点（5 颗大糖） · 蓝色 = 必吃神奇糖果</p>
+            </div>
+          </div>
+          <div id="rc-bars" class="rc-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>💎 1 颗神奇糖果等价多少颗「大号经验糖果」？</h2>
+              <p class="section-sub" id="rc-worth-note"></p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="rc-matrix" id="rc-worth-table"></table>
+          </div>
+          <div class="callout info" id="rc-total-note" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>🧮 按个人产出比自选阈值（从 ★0 Lv.100 升到 ★5 Lv.100 总耗糖）</h2>
+              <p class="section-sub" id="rc-thr-formula"></p>
+            </div>
+          </div>
+          <div class="rc-calc-bar">
+            <label>每日/周获得大糖 <input type="number" id="rc-in-big" value="15" min="1" max="9999" step="1"></label>
+            <span style="font-weight:800;color:var(--text-muted);">÷</span>
+            <label>每日/周获得神奇糖果 <input type="number" id="rc-in-rare" value="3" min="0.1" max="999" step="0.5"></label>
+            <span id="rc-calc-out" class="metric-badge"></span>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table" id="rc-thr-table"></table>
+          </div>
+          <div class="callout info" id="rc-method" style="margin-top:14px;"></div>
+          <div class="footnote" id="rc-footnote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 树果刷取攻略 -->
+    <section id="tab-berry" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🫐 树果刷取完全攻略 <span class="version-pill" id="berry-ver"></span></h1>
+            <p class="hero-desc" id="berry-sub"></p>
+          </div>
+          <button type="button" class="btn primary compact" data-lightbox="berry">🖼️ 查看高清原图</button>
+        </div>
+        <div class="callout" id="berry-v060"></div>
+        <div class="callout info" id="berry-rule"></div>
+      </div>
+
+      <div class="goals-grid" id="berry-goals"></div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📦 五大树果获取渠道与完整掉率/价格表</h2>
+            <p class="section-sub">汇总道路事件、城镇事件、对战塔商店、柏青哥与地下探险 200 层+ 的最新 v0.6.01 概率</p>
+          </div>
+        </div>
+        <div class="sources-grid" id="berry-sources"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📊 Top 14 刷树果循环每小时产出排行</h2>
+            <p class="section-sub">★ 表示上方目标推荐项 · 紫 = 星桃/椰木，黄 = 金蔓莓/墨莓/蕉香/谜芝/嘉珍/榴石，绿 = 兰萨/凰梨/樱子</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-berry-sort="total">按好果总数</button>
+            <button type="button" class="btn compact" data-berry-sort="starf">按星桃果/h</button>
+            <button type="button" class="btn compact" data-berry-sort="oran">按培育屋果/h</button>
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="berry-loops-table"></table>
+        </div>
+        <div class="footnote" id="berry-footnote"></div>
+      </div>
+    </section>
+
+    <!-- 6B. 🍬 能量方块与口味指南 -->
+    <section id="tab-tastes" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🍬 能量方块与口味培养指南 <span class="version-pill" id="taste-ver"></span></h1>
+            <p class="hero-desc" id="taste-sub"></p>
+          </div>
+          <button type="button" class="btn primary compact" data-lightbox="tastes">🖼️ 查看高清原图</button>
+        </div>
+      </div>
+
+      <div class="goals-grid" id="taste-concepts"></div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>🎨 五色能量方块与对应能力</h2>
+            <p class="section-sub">喜欢对应颜色拉满约 +20% 能力值，讨厌则降低对应能力值（合众对战塔商店 20 BP / 个）</p>
+          </div>
+        </div>
+        <div class="taste-blocks-grid" id="taste-blocks"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>🐩 卡洛斯新增：多丽米亚 9 种造型口味配方</h2>
+            <p class="section-sub">多丽米亚的造型由当前的「喜欢 + 讨厌」组合决定，每次喂能量方块都可能变换造型 · 点击卡片查看对应造型图鉴</p>
+          </div>
+        </div>
+        <div class="furfrou-grid" id="taste-furfrou"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>🧭 三步精准洗出理想口味</h2>
+            <p class="section-sub">先锁讨厌、再拉满喜欢，避免浪费对战点数（BP）</p>
+          </div>
+        </div>
+        <div class="arceus-steps" id="taste-steps"></div>
+        <div class="callout info" id="taste-shop-tip"></div>
+        <div class="footnote" id="taste-footnote"></div>
+      </div>
+    </section>
+
+    <!-- 💻 我的宝可梦电脑 -->
+    <section id="tab-box" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>💻 我的宝可梦电脑 <span class="version-pill">v0.6.0 · 全员开放普通/异色独立养成 · 含超级进化</span></h1>
+            <p class="hero-desc">v0.6.0 已解禁全部传说与超级宝可梦的异色形态！每只宝可梦均可分别录入 1 只普通个体与 1 只异色 ✨ 个体（等阶 ★0–★5 独立养成），异色加成按所属地区异色图鉴完成度实时计算（+0% ~ +20%）。</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn primary compact" id="box-btn-jump-dispatch">🤖 前往地下智能派遣</button>
+            <button type="button" class="btn compact" id="box-btn-preset">⚡ 载入主力预设</button>
+            <button type="button" class="btn compact" id="box-btn-export">📤 导出存档</button>
+            <button type="button" class="btn compact" id="box-btn-import">📥 导入存档</button>
+            <button type="button" class="btn compact" id="box-btn-clear">🗑️ 清空</button>
+          </div>
+        </div>
+        <div class="pill-group" id="box-stats-pills" style="margin-top:14px;"></div>
+        <div class="shinydex-panel">
+          <div class="section-head" style="margin-bottom:4px;">
+            <strong style="font-size:0.86rem;">✨ 各地区异色图鉴完成度（v0.6.0 新规则：每满 10% 加成 +2%，最高 +20%）</strong>
+            <button type="button" class="btn compact" id="box-btn-shinydex-reset">全部重置为 50% (+10%)</button>
+          </div>
+          <div class="shinydex-grid" id="box-shinydex-grid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div class="pill-group">
+            <button type="button" class="btn compact" data-box-view="owned">📦 我的电脑（已拥有）</button>
+            <button type="button" class="btn compact active" data-box-view="quick">➕ 快速录入（点选即存）</button>
+          </div>
+          <p class="section-sub" id="box-count" style="margin:0;"></p>
+        </div>
+        <div class="filters-bar">
+          <input type="search" id="box-search" placeholder="搜索中文名 / 英文名 / 编号（如 超级妙蛙花、伊裴尔塔尔）…">
+          <select id="box-rarity-filter">
+            <option value="">全部稀有度</option>
+            <option value="supreme">至尊 (Supreme · 传说超级)</option>
+            <option value="legendary">传说 (Legendary)</option>
+            <option value="rare">稀有 (Rare)</option>
+            <option value="uncommon">罕见 (Uncommon)</option>
+            <option value="common">普通 (Common)</option>
+          </select>
+          <select id="box-type-filter">
+            <option value="">全部属性</option>
+          </select>
+          <select id="box-sort">
+            <option value="power">按地下最优区战力</option>
+            <option value="avg">按地下六区均分</option>
+            <option value="rank">按 Rank / 异色</option>
+            <option value="dex">按图鉴编号</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" id="box-final-only" checked> 仅看最终进化
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" id="box-mega-only"> 仅看超级进化
+          </label>
+        </div>
+        <div id="box-grid" class="box-grid"></div>
+        <p id="box-empty" class="section-sub" hidden style="text-align:center;padding:24px;">当前筛选下暂无宝可梦，可切换至「➕ 快速录入」或点击「⚡ 载入主力预设」。</p>
+        <div style="text-align:center;margin-top:16px;">
+          <button type="button" class="btn" id="box-more" hidden>加载更多宝可梦</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 🛡️ 属性表（单/双属性攻防覆盖） -->
+    <section id="tab-typechart" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🛡️ 宝可梦属性攻防覆盖表 <span class="version-pill">18 属性 · 无特性规则</span></h1>
+            <p class="hero-desc">选择 1–2 个属性，直观查看该属性组合在进攻端的克制覆盖与防守端的免疫、抵抗、弱点分布，并自动匹配第 1–6 世代（含超级进化）拥有该属性组合的宝可梦。</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact" id="tc-btn-swap">⇄ 交换主副属性</button>
+            <button type="button" class="btn compact" id="tc-btn-clear2">✕ 仅看单属性</button>
+            <button type="button" class="btn compact" id="tc-btn-random">🎲 随机组合</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tc-slots-bar">
+          <div class="tc-slot-col">
+            <div class="tc-slot-label">属性 1（点击切换）</div>
+            <button type="button" class="tc-slot-btn" id="tc-slot-1"></button>
+          </div>
+          <div class="tc-slot-col">
+            <div class="tc-slot-label">属性 2（可选副属性）</div>
+            <button type="button" class="tc-slot-btn" id="tc-slot-2"></button>
+          </div>
+        </div>
+        <div id="tc-picker" class="tc-picker" hidden></div>
+
+        <hr class="tc-divider">
+
+        <div class="tc-section">
+          <div class="section-head">
+            <div>
+              <h2>⚔️ 攻击覆盖面</h2>
+              <p class="section-sub" id="tc-atk-summary"></p>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+              <input type="checkbox" id="tc-show-all-atk"> 显示全部倍率（×1 / ×½ / ×0）
+            </label>
+          </div>
+          <div id="tc-atk-rows" class="tc-eff-rows"></div>
+        </div>
+
+        <hr class="tc-divider">
+
+        <div class="tc-section">
+          <div class="section-head">
+            <div>
+              <h2>🛡️ 防守覆盖</h2>
+              <p class="section-sub" id="tc-def-summary"></p>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+              <input type="checkbox" id="tc-show-neutral-def"> 显示普通受击（×1）
+            </label>
+          </div>
+          <div id="tc-def-rows" class="tc-eff-rows"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="tc-matches-title">拥有该属性组合的宝可梦</h2>
+            <p class="section-sub">点击任意宝可梦直接查看种族值、能量方块推荐与 100 级招式表</p>
+          </div>
+        </div>
+        <div id="tc-matches-grid" class="tc-matches-grid"></div>
+      </div>
+
+      <details class="accordion">
+        <summary>📋 展开查看 18×18 完整属性克制速查矩阵（行 = 攻击属性，列 = 防御属性）</summary>
+        <div class="data-table-wrap" style="margin-top:12px;">
+          <table id="tc-full-matrix" class="mx-table"></table>
+        </div>
+      </details>
+    </section>
+
+    <!-- 8. 🎯 打击面计算器 -->
+    <section id="tab-coverage" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🎯 招式打击面计算器 <span class="version-pill">1–6 世代 · 无特性 · 18 属性</span></h1>
+            <p class="hero-desc">自由勾选 1 种或多种招式属性，实时评估该配招对 18 种单属性的最高打击倍率，以及对第 1–6 世代（含卡洛斯与超级进化）所有真实双属性/单属性宝可梦的打击盲点与克制覆盖。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div>
+            <h2>选择招式属性（支持多选）</h2>
+            <p class="section-sub">注：本作无特性且已开放至第 6 世代（卡洛斯 &amp; 超级进化），按纯属性相性取已选招式中的最高伤害倍率。</p>
+          </div>
+          <div class="pill-group" id="cov-presets"></div>
+        </div>
+
+        <div id="cov-type-grid" class="cov-type-grid"></div>
+
+        <div class="cov-controls">
+          <label class="cov-switch">
+            <input type="checkbox" id="cov-include-1x">
+            <span>显示 1 倍效果</span>
+          </label>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-cov-scope="final">🏆 最终进化池（实战）</button>
+            <button type="button" class="btn compact" data-cov-scope="all">🌐 1–6 世代全图鉴</button>
+            <button type="button" class="btn compact" data-cov-scope="theory">📐 理论全部 171 组合</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📊 打击面预览（单属性最高倍率）</h2>
+            <p class="section-sub">展示当前所选招式属性攻击 18 种单属性时能打出的最高相性</p>
+          </div>
+          <button type="button" class="btn compact" id="cov-help-btn">❓ 属性相性说明</button>
+        </div>
+        <div class="data-table-wrap">
+          <table id="cov-preview-table" class="cov-preview-table"></table>
+        </div>
+        <div id="cov-stats-bar" class="cov-stats-bar"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📋 双属性 / 单属性倍率明细</h2>
+            <p class="section-sub" id="cov-list-count"></p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-cov-bucket="all">全部展示</button>
+            <button type="button" class="btn compact" data-cov-bucket="blind">⚠️ 仅看盲点（≤×½）</button>
+            <button type="button" class="btn compact" data-cov-bucket="super">✅ 仅看克制（≥×2）</button>
+            <button type="button" class="btn compact" data-cov-bucket="x4">💥 仅看 4 倍弱点</button>
+          </div>
+        </div>
+        <div id="cov-combo-list" class="cov-combo-list"></div>
+      </div>
+    </section>
+
+    <!-- 9. 全图鉴查询 -->
+    <section id="tab-pokedex" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>📖 PokéCatch 1–6 世代全图鉴与深度查询（含超级进化）</h2>
+            <p class="section-sub" id="dex-count">加载中…</p>
+          </div>
+        </div>
+        <div class="filters-bar">
+          <input type="search" id="dex-search" placeholder="搜索中文名 / 英文名 / 法语名 / 图鉴编号（如 超级、717、烈咬）…">
+          <select id="dex-rarity-filter">
+            <option value="">全部稀有度</option>
+            <option value="supreme">至尊 (Supreme · 传说超级)</option>
+            <option value="legendary">传说 (Legendary)</option>
+            <option value="rare">稀有 (Rare)</option>
+            <option value="uncommon">罕见 (Uncommon)</option>
+            <option value="common">普通 (Common)</option>
+          </select>
+          <select id="dex-type-filter">
+            <option value="">全部属性</option>
+          </select>
+          <select id="dex-region-filter">
+            <option value="">全部地区（1–6 世代）</option>
+            <option value="1">关都 (Gen 1)</option>
+            <option value="2">城都 (Gen 2)</option>
+            <option value="3">丰缘 (Gen 3)</option>
+            <option value="4">神奥 (Gen 4)</option>
+            <option value="5">合众 (Gen 5)</option>
+            <option value="6">卡洛斯 &amp; 超级进化 (Gen 6)</option>
+          </select>
+          <select id="dex-sort">
+            <option value="average">按三项综合均分</option>
+            <option value="boss">按 Boss 评分</option>
+            <option value="underground">按地下探险评分</option>
+            <option value="tower">按对战塔评分</option>
+            <option value="bst">按种族值总和</option>
+            <option value="dex">按图鉴编号</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" id="dex-final-only"> 仅看最终进化
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" id="dex-mega-only"> 仅看超级进化
+          </label>
+        </div>
+        <div id="dex-grid" class="dex-grid"></div>
+        <p id="dex-empty" class="section-sub" hidden style="text-align:center;padding:24px;">没有找到符合条件的宝可梦。</p>
+        <div style="text-align:center;margin-top:16px;">
+          <button type="button" class="btn" id="dex-more" hidden>加载更多宝可梦</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      PokéCatch 简体中文全攻略整合站 · v0.6.28 在线 / 离线自包含版 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.28 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
+    </div>
+  </footer>
+
+  <!-- 宝可梦深度档案弹窗 -->
+  <dialog id="pokemon-dialog" aria-labelledby="dlg-poke-name">
+    <div class="dialog-head">
+      <div>
+        <div style="font-size:0.78rem;color:var(--text-muted);" id="dlg-poke-sub"></div>
+        <h2 id="dlg-poke-name"></h2>
+      </div>
+      <button type="button" class="btn compact" data-close>✕ 关闭</button>
+    </div>
+    <div class="dialog-body">
+      <div class="profile-grid">
+        <div>
+          <div class="profile-top">
+            <div id="dlg-poke-sprite"></div>
+            <div>
+              <div class="types-row" id="dlg-poke-types" style="margin-bottom:8px;"></div>
+              <div class="pill-group" id="dlg-poke-ratings" style="margin-bottom:6px;"></div>
+              <div id="dlg-poke-avg" style="font-size:0.86rem;font-weight:700;color:var(--gold);"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <strong id="dlg-stats-title">基础种族值</strong>
+            <span id="dlg-stats-total" style="font-size:0.82rem;color:var(--text-muted);"></span>
+          </div>
+          <div class="stats-list" id="dlg-stats-list"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <span id="dlg-score-headline" class="score-headline"></span>
+            <button type="button" class="btn compact" id="dlg-score-toggle">展开公式拆解</button>
+          </div>
+          <div id="dlg-score-details" class="score-details-box" hidden></div>
+
+          <div id="dlg-taste-sec" style="margin-bottom:16px;" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>🍬 推荐能量方块与讨厌口味</strong>
+              <button type="button" class="btn compact" id="dlg-btn-tastes-guide">📖 口味与多丽米亚指南</button>
+            </div>
+            <p class="section-sub" style="margin:3px 0 6px;">先用彩虹能量方块洗出讨厌口味（−20%），再用对应颜色能量方块提升目标能力（+20%）。以下为各玩法评分变化量：</p>
+            <div id="dlg-taste-list"></div>
+          </div>
+
+          <div id="dlg-ug-sec" style="margin-bottom:16px;" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
+              <strong>⛏️ 地下探险六区表现分析</strong>
+              <span id="dlg-ug-score" style="font-size:0.78rem;color:var(--emerald);font-weight:700;"></span>
+            </div>
+            <div class="ug-zone-tabs" id="dlg-ug-tabs"></div>
+            <ul class="ug-hit-list" id="dlg-ug-hits"></ul>
+            <p id="dlg-ug-reason" class="section-sub" style="font-size:0.78rem;"></p>
+            <p id="dlg-ug-cov" class="section-sub" style="font-size:0.78rem;"></p>
+          </div>
+
+          <div id="dlg-box-ctrl" class="dlg-box-ctrl"></div>
+
+          <div class="pill-group" id="dlg-actions">
+            <button type="button" class="btn primary compact" id="dlg-btn-rank">📌 放入自定义宝石梯队</button>
+            <button type="button" class="btn compact" id="dlg-btn-typechart">🛡️ 查攻防属性表</button>
+            <button type="button" class="btn compact" id="dlg-btn-coverage">🎯 算配招打击面</button>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <strong>⚔️ 100 级计分进攻招式表</strong>
+            <span id="dlg-moves-count" style="font-size:0.8rem;color:var(--text-muted);"></span>
+          </div>
+          <ul class="moves-list" id="dlg-moves-list"></ul>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 高清原图灯箱弹窗 -->
+  <dialog id="lightbox-dialog" aria-labelledby="lightbox-title">
+    <div class="dialog-head">
+      <div>
+        <h2 id="lightbox-title" style="font-size:1.05rem;">高清原图对照</h2>
+        <div style="font-size:0.76rem;color:var(--text-muted);">点击图片可在「适应屏幕」与「1:1 原始分辨率」之间切换</div>
+      </div>
+      <div class="pill-group">
+        <button type="button" class="btn compact" id="lightbox-zoom-btn">🔍 1:1 原尺寸</button>
+        <button type="button" class="btn compact" data-close>✕ 关闭</button>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <img id="lightbox-img" alt="攻略高清原图">
+    </div>
+  </dialog>
+
+  <!-- 导入/导出自定义配置弹窗 -->
+  <dialog id="io-dialog" aria-labelledby="io-title">
+    <div class="dialog-head">
+      <h2 id="io-title">自定义配置导入 / 导出</h2>
+      <button type="button" class="btn compact" data-close>✕ 关闭</button>
+    </div>
+    <div class="dialog-body">
+      <p class="section-sub" id="io-desc" style="margin-bottom:10px;"></p>
+      <textarea id="io-textarea" rows="10" style="width:100%;font-family:monospace;font-size:0.82rem;"></textarea>
+      <div class="pill-group" style="margin-top:12px;justify-content:flex-end;">
+        <button type="button" class="btn primary compact" id="io-action-btn">确认</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 属性相性说明弹窗（打击面计算器图例） -->
+  <dialog id="cov-help-dialog" aria-labelledby="cov-help-title" style="max-width:440px;">
+    <div class="dialog-head">
+      <h2 id="cov-help-title" style="font-size:1.1rem;">属性相性说明</h2>
+      <button type="button" class="btn compact" data-close>✕ 关闭</button>
+    </div>
+    <div class="dialog-body">
+      <p style="margin:0 0 12px;color:var(--text-body);font-size:0.9rem;">显示使用当前选择的招式属性攻击各属性时，能够打出的<strong>最高伤害倍率</strong>。</p>
+      <strong style="display:block;margin-bottom:8px;">图标说明</strong>
+      <ul class="cov-legend-list">
+        <li><span class="cov-ico ico-2">✓</span> <span><strong>高伤害（2 倍 / 4 倍）</strong>：至少有一种已选属性克制目标</span></li>
+        <li><span class="cov-ico ico-1">−</span> <span><strong>普通伤害（1 倍）</strong>：最高只能打出等倍伤害</span></li>
+        <li><span class="cov-ico ico-half">✕</span> <span><strong>低伤害（0.5 倍 / 0.25 倍）</strong>：所有已选属性均被目标抵抗</span></li>
+        <li><span class="cov-ico ico-0">⊘</span> <span><strong>无效（0 倍）</strong>：所有已选属性均对目标无效（绝对盲点）</span></li>
+      </ul>
+    </div>
+  </dialog>
+
+  <!-- 属性克制浮窗 -->
+  <div id="type-tooltip" class="type-tooltip" hidden role="tooltip"></div>
+  <div id="toast" class="toast" hidden role="status"></div>
+
+  <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
+  <script src="js/data-dex.js?v=0.6.28"></script>
+  <script src="js/data-weights.js?v=0.6.28"></script>
+  <script src="js/data-guides.js?v=0.6.28"></script>
+  <script src="js/scoring.js?v=0.6.28"></script>
+  <script src="js/app.js?v=0.6.28"></script>
+  <script src="js/type-tools.js?v=0.6.28"></script>
+  <script src="js/box-dispatch.js?v=0.6.28"></script>
+</body>
+</html>

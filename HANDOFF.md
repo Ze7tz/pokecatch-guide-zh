@@ -1,0 +1,108 @@
+# PokéCatch 简体中文全攻略整合站 · 项目维护与跨对话交接手册
+
+> **当前同步版本**：游戏本体 **v0.6.28**（2026-12-19）· **880 形态**（1–6 世代 + 50 超级进化 + `#49317` 阿尔宙斯妖精石板）· **426 招式** · **15 份攻略与高清原图**  
+> **项目路径**：`C:\Users\41670\.gemini\antigravity\scratch\pokecatch-guide-zh`  
+> **GitHub 仓库**：`https://github.com/Ze7tz/pokecatch-guide-zh`（Pages：`https://ze7tz.github.io/pokecatch-guide-zh/`）  
+> **使用方式**：在线访问 GitHub Pages / 自建镜像，或直接双击 [index.html](index.html) 100% 离线打开。
+
+---
+
+## 1. 目录结构与文件职责
+
+```text
+pokecatch-guide-zh/
+├── index.html          # 主入口：12 个顶部页签 + 宝可梦深度档案弹窗 + 高清灯箱 + 导入导出弹窗
+├── HANDOFF.md          # 本交接与维护手册
+├── css/
+│   └── styles.css      # 全部样式与 5 套主题变量（light 默认 / green / sepia / sky / dark）
+├── js/
+│   ├── data-dex.js     # window.PC_DEX (880 形态) + window.PC_MOVE_ZH (426 招式简中译名)
+│   ├── data-weights.js # window.PC_WEIGHT_DATA (18×18 属性克制表 + 880 形态 Lv.100 招式配置)
+│   ├── data-guides.js  # window.PC_GUIDES (全部 15 份攻略长图的结构化简中数据)
+│   ├── scoring.js      # window.PCScoring (移植自原站 weight-scoring.mjs v72，含 Boss/地下/对战塔与匈牙利算法；远古区已含妖精)
+│   ├── app.js          # window.PCApp (主渲染、评分器、全图鉴、所有攻略页签、深度档案弹窗、灯箱、主题切换)
+│   ├── type-tools.js   # window.PCTypeTools (🛡️ 属性攻防覆盖表 + 🎯 打击面计算器，1–6 世代无特性规则)
+│   └── box-dispatch.js # window.PCBox (💻 宝可梦电脑普通/异色独立养成 + 6 地区异色图鉴加成 + 🤖 地下 4 探险位最优联合派遣)
+├── scripts/
+│   └── verify.js       # 离线全量自动化校验脚本（执行 `node scripts/verify.js`）
+└── assets/             # 15 张当前在用高清攻略原图（0 冗余文件）
+```
+
+### `PC_DEX` 单行数组字段约定（[js/data-dex.js](js/data-dex.js)）
+```text
+[0:id, 1:zh, 2:en, 3:fr, 4:slug, 5:gen, 6:types[], 7:stats[6], 8:finalEvo, 9:gemRarity, 10:spriteBounds, 11:baseId?, 12:legendary?, 13:spriteId?, 14:isMega?]
+```
+- `gemRarity` 现为 5 档：`supreme`（8 只传说超级，至尊宝石，仅 9 种属性）、`legendary`、`rare`、`uncommon`、`common`。
+- **`isMega`（索引 14）必须独立于 `gemRarity`**：切勿用 `gemRarity === 'mega'` 判断超级进化（v0.6.2 起 42 只非传说超级已归入 `rare` / `uncommon` 池）。
+
+---
+
+## 2. 必须遵守的硬性约束
+
+1. **100% 离线双击可用（`file://` 协议）**：
+   - 严禁使用 `<script type="module">` 或本地 `fetch()`（会触发浏览器 CORS 拦截）。
+   - 保持按顺序加载普通 `<script src="js/...">` 挂载 `window.*` 全局对象；精灵图联网优先加载、离线自动优雅降级为属性色徽标。
+2. **全站简体中文 & 5 套主题色全兼容**：
+   - 新增样式必须使用 `css/styles.css` 中定义的 CSS 变量（`--bg-*` / `--text-*` / `--border` / `--rarity-*` 等），严禁写死暗色或亮色背景文字色。
+3. **不破坏用户浏览器本地存档**：
+   - `localStorage` 键名：`pokecatch-zh-theme`、`pokecatch-zh-offline-v1`（自定义梯队与权重）、`pokecatch-zh-box-v2`（电脑独立个体 `{ [id]: { n?:{rank}, s?:{rank} } }`）、`pokecatch-zh-bays-v1`、`pokecatch-zh-shinydex-v1`，以及可选精灵图源覆盖键 `pokecatch-zh-sprite-base`（通过 URL `?sprites=...` 设置、`?sprites=reset` 清除）。
+4. **保持工作区整洁**：
+   - 每次更新完成后，清理根目录散落的临时源码/日志/原始截图，并删除 `assets/` 中已被新版本替代且不再被引用的过期旧图（`scripts/verify.js` 会强校验 `0 orphan assets`）。
+
+---
+
+## 3. 当前已同步的关键游戏机制（截至 v0.6.28）
+
+- **超级进化与至尊宝石（v0.6.2–v0.6.252）**：
+  - 8 只传说超级为 `supreme`（至尊宝石，原蛋白石），且至尊宝石只存在其覆盖的 **9 种属性**（超能力、格斗、龙、飞行、水、地面、火、岩石、妖精）；`SUPREME_TYPES` 见 `js/app.js`。
+  - 42 只非传说超级按物种稀有度归入 `rare`（600 种族值以上保底稀有）或 `uncommon`，与常规宝可梦共享宝石池；评分器提供「仅看非超级」复选框方便对比。
+  - 已升阶宝可梦可直接超级进化并保留等阶；**v0.6.24 已在界面移除「取回超级石」**，超级进化不可逆（放生仍返石）；每队限 1 只超级。
+- **全渠道超级石保底 & 传说超级团战（v0.6.24–v0.6.252）**：
+  - **超级团体战**：基础单胜 3% 掉石；拿到普通石后该团战 Boss 永远刷为异色超级；普通石连胜 **30 场**无出后每胜 **+0.5%**（最晚 224 胜必出）；异色石 v0.6.25 为 5 胜后、**v0.6.252 微调为 10 胜后**每胜 **+1%**。
+  - **地图隐藏点（Map Spots）**：基础 1%，两次判定需间隔 15 场任意战斗；v0.6.25 为 30 次后、**v0.6.252 微调为 35 次后**每次 **+0.5%**。
+  - **野生掉落（v0.6.252 新增保底）**：1% / 1.5% / 3% 掉率分别在连刷 **100 / 75 / 50 次**无出后每次 **+0.5%**。
+  - **地下至尊晶洞（v0.6.252 新增保底）**：基础 10% 开出化石翼龙/大钢蛇/勾魂眼石，连开 **10 颗**未出后每颗 **+2.5%**。
+  - **周二传说超级团体战（v0.6.245+）**：先 1% 捕获普通形态（每胜 1 球），捕获后解锁精英 I–V（精英 I/II/IV/V 各送至尊宝石、精英 III 送边框），通关后开放异色捕获；「⚡ 超级进化 → ✨ 异色传说超级团战榜」已内置 8 大 ✦ Boss 的 27,000 场模拟梯队榜（常规 Top 50 / 超级 Top 40 / 传说 Top 20）。
+- **异色交换市场情绪与需求度体系（v0.6.28）**：
+  - 交易市场每整点全球同步切换 4 种情绪（平静 25% ×0.3 / 正常 50% ×1.0 / 活跃 20% ×2.0 / 热潮 5% ×3.0）；自己发异色单不再受异色图鉴完成度惩罚，成交率 = `min(95%, 基础需求率[0/15/40/70%] × 成交时刻情绪倍率)`，流拍 3 小时后退还宝可梦与手续费且不扣每日额度；每日限额为普通 2–5 次（每通关城都/神奥/卡洛斯 +1）、罕见 2 次、稀有 1 次。
+- **升阶吃糖策略（12/18）**：
+  - 「💰 挂机刷取 → 🍬 升阶吃糖策略」已内置大号经验糖果 vs 神奇糖果切点进度条、等价大糖矩阵及 10 档个人产出比阈值计算器。
+- **形态招式表修复（v0.6.252）**：
+  - `js/data-weights.js` 已同步修复花蓓蓓/花叶蒂/花洁夫人全花色、彩粉蝶全 19 种花纹、雌性高傲雉鸡与火炎狮及晴天樱花儿共 34 个形态的 100 级进攻招式池。
+- **宝可梦电脑、动态闪光加成 & 地下探险**：
+  - 全员（含传说、幻之、洛托姆、超级进化）均已开放异色形态与独立普通/异色录入、独立 Rank（★0–★5）；**评分器、深度档案弹窗与宝可梦电脑已全面打通 6 地区异色图鉴动态加成**（每满 10% 提供 +2%，最高 +20%；超级进化按原形态所属地区计算，与游戏源码 `shinyStat` 一致），并在评分器顶部提供「按地区异色图鉴 / 统一 +20% / 统一 +10% / 无闪光」四档即时切换。
+  - **远古区（Ancient）敌池已同步为 `龙 / 格斗 / 妖精`**（覆盖 `scoring.js`、`box-dispatch.js` 与 `undergroundGuideRank5` v0.6.251）；妖精阿尔宙斯（`#49317`）同步上榜远古区 #1 与火山区 #4。
+  - 地下智能派遣使用矩形匈牙利算法联合分配 4 个探险位，遵守每队最多 1 只超级（按 `entry.isMega` 判定），并结合 `undergroundGuideRank5` 做层数校准；「⛏️ 地下探险 → 🚀 起始层数选择指南」已内置 12/16 单趟碎片/耗时/晶洞速查矩阵。
+
+---
+
+## 4. 后续版本标准更新流程（给后续 Agent 的速查指南）
+
+### A. 解析游戏最新本体源码（`app.<hash>.js` 或 `.json`）
+用户可在游戏页 Chrome F12 → `源代码/来源` → `pokecatch-online.app/bundle/` 右键另存 `app.<hash>.js` 到工作区。
+- **查看最新更新日志**：在源码中搜索 `CHANGELOG = [` 截取上次同步版本之前的内容即可获取全部中/英/法更新日志。
+- **提取全量精确数据**：在 Node.js（Windows 沙箱中 Python 不可用，统一用 `node`）中截取源码从开头到 `a.Mega = function()` 之前，末尾拼接 `window.__POKE = a; })();`，配极简 DOM/localStorage/Fetch/AbortController/NodeFilter/LANG_PICK stub 放进 `vm.runInNewContext`，即可直接读取：
+  - `POKE.Game.DEX`（全形态、种族值、属性、`mega` 标记）
+  - `POKE.Game.tierIndex(id)`（精确稀有度：`0:common, 1:uncommon, 2:rare, 3:legendary, 4:unique, 5:supreme`）
+  - `POKE.MOVES` 与形态专属招式覆写表（如 `55501` 达摩模式、新阿尔宙斯石板等）
+- 注意过滤掉无需入库的 27 个未知图腾字母形态（`20101–20127`）及特殊活动皮卡丘（`90025 / 90225`）。
+
+### B. 高清读取新版长图攻略
+长图直接整图读取会被压缩导致文字模糊，必须先用 Windows PowerShell `System.Drawing` 按高度每 **1000px** 切成高清分段图存到临时目录（如对话 `scratch/`），再逐段 `read_file` 提取精确数据；完成后将规范命名的原图放入 `assets/`，同步更新 `js/data-guides.js`、`js/app.js` 的 `LIGHTBOX_MAP` 及对应页面渲染器。
+
+### C. 清理与全量校验
+1. 删除根目录临时源码与散落原图，删除 `assets/` 中被替代的旧图。
+2. 同步更新 [index.html](index.html) 中 `css/styles.css?v=...` 与 `js/*.js?v=...` 的版本号参数（防浏览器/CDN 缓存旧脚本）。
+3. 运行全量离线校验：
+   ```powershell
+   node C:\Users\41670\.gemini\antigravity\scratch\pokecatch-guide-zh\scripts\verify.js
+   ```
+   确认语法、全部 DOM ID、灯箱键、全部宝可梦 ID、无孤立图片、评分引擎计算全部通过。
+4. 提交并推送到 GitHub `main` 分支，`.github/workflows/deploy.yml` 会自动执行校验并发布至 GitHub Pages。
+
+---
+
+## 5. 环境注意事项（Windows）
+- 终端为 **Windows PowerShell 5.1**：不要使用 `&&` / `||` 连接命令（改用 `;`）；复杂 Node 脚本请写成临时 `.js` 文件再执行，避免引号转义报错。
+- 沙箱中 `python` 不可用：数据处理统一用 `node`，图片裁剪切片统一用 PowerShell `System.Drawing`。
+- 若需从 `C:\Users\41670\Downloads` 复制文件，沙箱内会 `Access is denied`，仅对纯 `Copy-Item` 命令申请 `BypassSandbox: true`，其余切片与脚本全部在沙箱内执行。

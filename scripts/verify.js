@@ -125,6 +125,79 @@ const eligible = pokemon.filter(p => p.finalEvolution && resByScope.underground.
 const teams = sandbox.PCScoring.allocateUndergroundTeams(eligible, resByScope.underground.scores);
 const speciesUsed = new Set(teams.flat().map(x => x.entry.baseId ?? x.entry.id));
 
+// 5. Regression check: PCBox.computeOptimalDispatch must pick top high-ID Legendaries/Megas even when PC box has 40+ low-ID Gen 1 Pokémon
+const mkStubEl = () => {
+  const node = {
+    style: { setProperty() {} },
+    dataset: {},
+    classList: { toggle() {} },
+    options: [],
+    add(opt) { this.options.push(opt); },
+    append() {},
+    replaceChildren() {},
+    scrollIntoView() {},
+    showModal() {},
+    close() {},
+    hidden: false,
+    disabled: false,
+    checked: false,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+  };
+  return node;
+};
+const domEls = new Map();
+const mockBox = {};
+for (const p of pokemon.filter(x => x.generation === 1 && x.finalEvolution).slice(0, 40)) {
+  mockBox[p.id] = { n: { rank: 0 } };
+}
+for (const id of [382, 73821, 383, 483, 484, 643, 644, 64601, 64602, 716, 717, 74451, 71811, 73761, 74601, 72481]) {
+  mockBox[id] = { s: { rank: 5 } };
+}
+const mockStorage = new Map([
+  ['pokecatch-zh-box-v2', JSON.stringify(mockBox)],
+  ['pokecatch-zh-shinydex-v1', JSON.stringify([80, 80, 80, 80, 80, 80])],
+]);
+const typesArr = [...typeKeys.entries()].map(([id, key]) => ({ id, key, name: key, color: '#888' }));
+sandbox.document = {
+  getElementById: (id) => {
+    if (!domEls.has(id)) domEls.set(id, mkStubEl());
+    return domEls.get(id);
+  },
+  querySelectorAll: () => [],
+  createElement: () => mkStubEl(),
+};
+sandbox.Option = function (text, value) { return { text, value }; };
+sandbox.localStorage = {
+  getItem: (k) => mockStorage.get(k) ?? null,
+  setItem: (k, v) => mockStorage.set(k, String(v)),
+};
+sandbox.setTimeout = () => 0;
+sandbox.PCApp = {
+  TYPES: typesArr,
+  typeById: new Map(typesArr.map(t => [t.id, t])),
+  typeByKey: new Map(typesArr.map(t => [t.key, t])),
+  pokemon: pokemon.map(p => ({ ...p, search: `${p.name} ${p.en}`.toLowerCase() })),
+  pokemonById: pokeMap,
+  weightData: sandbox.PC_WEIGHT_DATA,
+  guides: sandbox.PC_GUIDES,
+  createSprite: () => mkStubEl(),
+  openProfile() {},
+  switchTab() {},
+  showToast() {},
+};
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/box-dispatch.js'), 'utf8'), sandbox, { filename: 'js/box-dispatch.js' });
+const dispatchRes = sandbox.PCBox.computeOptimalDispatch(['volcanic', 'tunnels', 'flooded', 'ancient'], 3);
+const allPicks = dispatchRes.teams.flatMap(t => t.picks);
+if (allPicks.length !== 12) throw new Error('Expected 12 dispatched picks, got ' + allPicks.length);
+const highRankPicked = allPicks.filter(p => p.unit.rank === 5).length;
+if (highRankPicked < 10) {
+  throw new Error(`Dispatch regression: only ${highRankPicked}/12 picks are ★5 powerhouses (picked IDs: ${allPicks.map(p => p.unit.id).join(',')})`);
+}
+const avgSimFloor = dispatchRes.teams.reduce((s, t) => s + (t.sim?.avg || 0), 0) / dispatchRes.teams.length;
+console.log('Box dispatch check: 4 teams (12/12 picks, ★5 powerhouses:', highRankPicked + '/12) | Avg sim floor:', avgSimFloor.toFixed(1));
+
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);
 console.log('Guides:', allGuideKeys.length, '| Active assets:', diskAssets.length, '(0 orphans) | DOM IDs & Lightbox: 0 missing');

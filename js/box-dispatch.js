@@ -648,23 +648,36 @@
       return { teams, unitCount: units.length, slotCount };
     }
 
-    attachZoneMatchups(units, activeZoneKeys);
     const softDupPenalty = strictNoDupSpecies ? 0 : 0.025;
 
-    // 每个区域精选前 24 名高潜力候选（含全能前 14 + 专精前 10），保证即使拥有 300 只电脑个体也 < 25ms 完成优化
+    // 每个区域精选高潜力候选（合并全能前 20 + 专精前 20，不足时按该区综合战力降序补足），避免未排序截断导致遗漏高编号传说/超级
+    const targetPoolSize = Math.min(units.length, Math.max(32, slotCount + 20));
     const shortlists = activeZoneKeys.map((zk) => {
       const zIdx = zoneByKey.get(zk).idx;
-      const bySolo = [...units].sort((a, b) => b.zones[zIdx].soloScore - a.zones[zIdx].soloScore).slice(0, 16);
-      const bySpec = [...units].sort((a, b) => b.zones[zIdx].specScore - a.zones[zIdx].specScore).slice(0, 14);
+      const bySolo = [...units].sort((a, b) => b.zones[zIdx].soloScore - a.zones[zIdx].soloScore);
+      const bySpec = [...units].sort((a, b) => b.zones[zIdx].specScore - a.zones[zIdx].specScore);
+      const byPower = [...units].sort((a, b) => b.zones[zIdx].power - a.zones[zIdx].power);
       const seen = new Set();
       const merged = [];
-      for (const u of [...bySolo, ...bySpec]) {
+      const addUnit = (u) => {
         if (!seen.has(u.unitKey)) { seen.add(u.unitKey); merged.push(u); }
+      };
+      for (const u of bySolo.slice(0, 20)) addUnit(u);
+      for (const u of bySpec.slice(0, 20)) addUnit(u);
+      if (merged.length < targetPoolSize) {
+        for (const u of byPower) {
+          addUnit(u);
+          if (merged.length >= targetPoolSize) break;
+        }
       }
-      return merged.length < Math.min(units.length, 24)
-        ? units.slice(0, 28)
-        : merged;
+      return merged;
     });
+
+    const candidateMap = new Map();
+    for (const list of shortlists) {
+      for (const u of list) candidateMap.set(u.unitKey, u);
+    }
+    attachZoneMatchups([...candidateMap.values()], activeZoneKeys);
 
     // 1. 轮转贪心初始化：按最大边际协同增益逐位填充各队
     const bayMembers = activeZoneKeys.map(() => []);
@@ -689,6 +702,7 @@
         }
         // 若精简池全部冲突，退回全量池补位
         if (!bestU) {
+          attachZoneMatchups(units, activeZoneKeys);
           for (let ci = 0; ci < units.length; ci++) {
             const u = units[ci];
             if (used.has(u.unitKey)) continue;
@@ -1293,7 +1307,9 @@
     lastComputedTeams = [];
     exclBtn.hidden = excludedUnitKeys.size === 0;
     undoBtn.hidden = excludedUnitKeys.size === 0 || excludeHistory.length === 0;
-    if (excludedUnitKeys.size > 0) exclBtn.textContent = `↺ 恢复已排除 (${excludedUnitKeys.size})`;
+    exclBtn.textContent = excludedUnitKeys.size > 0
+      ? `↺ 恢复已排除 (${excludedUnitKeys.size})`
+      : '↺ 恢复已排除';
 
     $('dispatch-box-badge').textContent = `电脑共 ${totalUnits} 只（普通 ${totalUnits - shinyUnits} · ✨异色 ${shinyUnits}）`;
 

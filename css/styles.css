@@ -2124,6 +2124,26 @@ button.tc-pill:hover { transform: translateY(-1px); filter: brightness(1.06); }
   transition: all 0.14s ease;
 }
 .dispatch-excl-btn:hover { opacity: 1; border-color: var(--rose); background: var(--bg-card-hover); }
+.dispatch-excl-all-btn:hover:not(:disabled) { border-color: var(--rose); color: var(--rose); }
+.dispatch-excl-all-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.dispatch-team-excl-btn {
+  appearance: none;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.dispatch-team-excl-btn:hover {
+  border-color: var(--rose);
+  color: var(--rose);
+  background: var(--bg-card-hover);
+}
 
 /* ==================== v0.6.0 超级进化 / 阿尔宙斯 / 异色图鉴面板 ==================== */
 .shinydex-panel {

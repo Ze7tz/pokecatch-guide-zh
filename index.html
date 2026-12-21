@@ -7,7 +7,7 @@
   <script>
     (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=0.6.28">
+  <link rel="stylesheet" href="css/styles.css?v=0.6.28.1">
 </head>
 <body>
   <header class="topbar">
@@ -568,6 +568,8 @@
               </label>
             </div>
             <div class="pill-group">
+              <button type="button" class="btn compact dispatch-excl-all-btn" id="dispatch-btn-excl-all" title="一键排除当前已派出的全部队伍宝可梦，方便立即规划下一批探险队">🚫 一键排除当前 4 队</button>
+              <button type="button" class="btn compact" id="dispatch-btn-undo-excl" hidden title="撤销上一次单个或批量排除操作">↶ 撤销上一步</button>
               <button type="button" class="btn compact" id="dispatch-btn-clear-excl" hidden>↺ 恢复已排除</button>
             </div>
           </div>
@@ -1207,6 +1209,6 @@
   <script src="js/scoring.js?v=0.6.28"></script>
   <script src="js/app.js?v=0.6.28"></script>
   <script src="js/type-tools.js?v=0.6.28"></script>
-  <script src="js/box-dispatch.js?v=0.6.28"></script>
+  <script src="js/box-dispatch.js?v=0.6.28.1"></script>
 </body>
 </html>

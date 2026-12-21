@@ -100,6 +100,22 @@
   let teamSize = 3;
   let useSimBoost = true;
   const excludedUnitKeys = new Set(); // 精确到单个个体："id:n" 或 "id:s"
+  const excludeHistory = []; // 每次排除的 unitKey 列表，支持逐步撤销
+  let currentDispatchedKeys = []; // 当前已规划出的全部探险位个体 unitKey
+
+  function excludeUnits(keys, toastMsg) {
+    const added = [];
+    for (const k of keys) {
+      if (!excludedUnitKeys.has(k)) {
+        excludedUnitKeys.add(k);
+        added.push(k);
+      }
+    }
+    if (!added.length) return;
+    excludeHistory.push(added);
+    renderDispatchPanel();
+    if (toastMsg) showToast(toastMsg);
+  }
 
   function sanitizeBoxData(rawObj) {
     const clean = {};
@@ -574,6 +590,7 @@
       if (!confirm(`确定要清空宝可梦电脑中已录入的 ${cnt} 只宝可梦吗？（建议先导出备份）`)) return;
       box = {};
       excludedUnitKeys.clear();
+      excludeHistory.length = 0;
       saveBox();
       renderBoxTab();
       renderDispatchPanel();
@@ -804,8 +821,32 @@
 
     $('dispatch-btn-open-box').onclick = () => switchTab('tab-box');
     $('dispatch-btn-preset').onclick = loadStarterBox;
+    $('dispatch-btn-excl-all').onclick = () => {
+      if (!currentDispatchedKeys.length) {
+        showToast('当前没有可排除的已派出宝可梦');
+        return;
+      }
+      const activeCount = bayConfigs.filter(Boolean).length;
+      const count = currentDispatchedKeys.length;
+      excludeUnits(
+        currentDispatchedKeys,
+        `已一键排除当前 ${activeCount} 队共 ${count} 只宝可梦，已自动规划下一批队伍`
+      );
+    };
+    $('dispatch-btn-undo-excl').onclick = () => {
+      let restored = 0;
+      while (excludeHistory.length && restored === 0) {
+        const batch = excludeHistory.pop();
+        for (const k of batch) {
+          if (excludedUnitKeys.delete(k)) restored++;
+        }
+      }
+      renderDispatchPanel();
+      if (restored > 0) showToast(`已撤销上一步排除（恢复 ${restored} 只宝可梦）`);
+    };
     $('dispatch-btn-clear-excl').onclick = () => {
       excludedUnitKeys.clear();
+      excludeHistory.length = 0;
       renderDispatchPanel();
       showToast('已恢复全部暂时排除的个体');
     };
@@ -853,8 +894,12 @@
     const shinyUnits = allUnits.filter((u) => u.shiny).length;
     const emptyBoxEl = $('dispatch-empty-notice');
     const contentEl = $('dispatch-content');
+    const exclAllBtn = $('dispatch-btn-excl-all');
+    const undoBtn = $('dispatch-btn-undo-excl');
     const exclBtn = $('dispatch-btn-clear-excl');
+    currentDispatchedKeys = [];
     exclBtn.hidden = excludedUnitKeys.size === 0;
+    undoBtn.hidden = excludedUnitKeys.size === 0 || excludeHistory.length === 0;
     if (excludedUnitKeys.size > 0) exclBtn.textContent = `↺ 恢复已排除 (${excludedUnitKeys.size})`;
 
     $('dispatch-box-badge').textContent = `电脑共 ${totalUnits} 只（普通 ${totalUnits - shinyUnits} · ✨异色 ${shinyUnits}）`;
@@ -874,12 +919,19 @@
     if (dispatchView === 'bays') {
       const activeBays = bayConfigs.filter(Boolean);
       if (!activeBays.length) {
+        exclAllBtn.disabled = true;
+        exclAllBtn.textContent = '🚫 一键排除当前队伍';
         $('dispatch-summary').textContent = '请至少启用 1 个探险位并选择主题。';
         return;
       }
       const { teams, unitCount, slotCount } = computeOptimalDispatch(activeBays, teamSize, useSimBoost);
       const grandTotal = teams.reduce((s, t) => s + t.totalPower, 0);
       const filled = teams.reduce((s, t) => s + t.picks.length, 0);
+      currentDispatchedKeys = teams.flatMap((t) => t.picks.map((p) => p.unit.unitKey));
+      exclAllBtn.disabled = currentDispatchedKeys.length === 0;
+      exclAllBtn.textContent = currentDispatchedKeys.length > 0
+        ? `🚫 一键排除当前 ${activeBays.length} 队 (${currentDispatchedKeys.length}只)`
+        : '🚫 一键排除当前队伍';
       $('dispatch-summary').textContent =
         `已为 ${activeBays.length} 个探险位规划全局最优派遣（总战力 ${num1.format(grandTotal)} · 已派 ${filled}/${slotCount} 席；普通与异色个体按实际养成独立分配` +
         (unitCount < slotCount ? ` · 提示：当前可用仅 ${unitCount} 只，建议继续录入` : '') + '）';
@@ -891,8 +943,9 @@
 
         const head = el('div', '', 'dispatch-bay-head');
         const left = el('div');
+        const bayNum = bayConfigs.indexOf(team.zoneKey) + 1;
         left.append(
-          el('div', `队伍 ${bayConfigs.indexOf(team.zoneKey) + 1} · ${z.icon} ${z.name}`, 'dispatch-bay-title'),
+          el('div', `队伍 ${bayNum} · ${z.icon} ${z.name}`, 'dispatch-bay-title'),
           (() => {
             const fRow = el('div', '', 'types-row');
             fRow.style.marginTop = '4px';
@@ -902,6 +955,16 @@
         );
         const right = el('div', '', 'dispatch-bay-score');
         right.append(el('span', num1.format(team.totalPower)), el('small', ' 队总战力'));
+        if (team.picks.length > 0) {
+          const teamExclBtn = el('button', '🚫 排除本队', 'dispatch-team-excl-btn');
+          teamExclBtn.type = 'button';
+          teamExclBtn.title = `一键排除队伍 ${bayNum}（${z.name}）当前全部 ${team.picks.length} 只宝可梦并自动补位`;
+          teamExclBtn.onclick = () => {
+            const teamKeys = team.picks.map((p) => p.unit.unitKey);
+            excludeUnits(teamKeys, `已排除队伍 ${bayNum}（${z.name}）的 ${teamKeys.length} 只宝可梦，已自动补位`);
+          };
+          right.append(teamExclBtn);
+        }
         head.append(left, right);
 
         const list = el('div', '', 'dispatch-picks-list');
@@ -933,9 +996,7 @@
             excl.title = `暂时排除「${unit.entry.name}${unit.shiny ? ' (异色)' : ' (普通)'}」并自动补位`;
             excl.onclick = (e) => {
               e.stopPropagation();
-              excludedUnitKeys.add(unit.unitKey);
-              renderDispatchPanel();
-              showToast(`已暂时排除 ${unit.entry.name}${unit.shiny ? ' ✨' : '（普通）'}，已自动补位`);
+              excludeUnits([unit.unitKey], `已暂时排除 ${unit.entry.name}${unit.shiny ? ' ✨' : '（普通）'}，已自动补位`);
             };
 
             row.append(infoBtn, excl);

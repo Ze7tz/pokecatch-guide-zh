@@ -2911,7 +2911,190 @@ button.tc-pill:hover { transform: translateY(-1px); filter: brightness(1.06); }
 .rc-pick-pill b { color: var(--primary-text); }
 .rc-pick-pill.dim { opacity: 0.45; }
 
+/* 📎 书签一键导出与 JSON 拖拽导入卡片 */
+.bm-import-card { border-color: var(--primary); background: var(--bg-card); }
+.bm-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.bm-step {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+.bm-step-num {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--primary-text);
+  margin-bottom: 4px;
+}
+.bm-drag-btn {
+  cursor: grab;
+  text-decoration: none !important;
+  user-select: none;
+}
+.bm-drag-btn:active { cursor: grabbing; }
+.bm-dropzone {
+  margin-top: 6px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bm-dropzone strong { font-size: 0.84rem; color: var(--text-strong); }
+.bm-dropzone span { font-size: 0.74rem; color: var(--text-muted); }
+.bm-dropzone:hover, .bm-dropzone.dragover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* 🍬 每日活动（糖果工厂 + 宝可方块首领） */
+.candy-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.candy-type-btn {
+  border-color: color-mix(in srgb, var(--type, var(--border-strong)) 55%, var(--border));
+  font-weight: 700;
+}
+.candy-type-btn.active {
+  background: var(--type, var(--primary));
+  border-color: var(--type, var(--primary));
+  color: #ffffff;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--type, var(--primary)) 35%, transparent);
+}
+.daily-trap-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.daily-trap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.84rem;
+  color: var(--text-strong);
+}
+.daily-trap-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.daily-trap-chip {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--type, var(--border-strong)) 55%, var(--border));
+  color: var(--text);
+}
+.daily-picks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 10px;
+}
+.daily-pick-card {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+.daily-pick-card.is-fragile {
+  border-color: color-mix(in srgb, var(--rose) 55%, var(--border));
+}
+.daily-pick-card .dispatch-pick-main { flex: 1; min-width: 0; border: none; background: transparent; padding: 2px; }
+.daily-pick-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dp-tag.dp-warn {
+  background: color-mix(in srgb, var(--rose) 15%, var(--bg-card));
+  color: var(--rose);
+  border-color: color-mix(in srgb, var(--rose) 40%, var(--border));
+}
+.bloc-boss-intel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bloc-boss-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bloc-boss-head strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--text-strong);
+  margin-bottom: 4px;
+}
+.bloc-moves-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.bloc-move-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--type, var(--border-strong)) 55%, var(--border));
+  color: var(--text);
+}
+.bloc-move-chip.is-aoe {
+  background: var(--callout-warn-bg);
+  border-color: var(--callout-warn-border);
+  color: var(--callout-warn-text);
+}
+.bloc-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.bloc-roster-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.bloc-roster-card:hover { border-color: var(--primary); background: var(--bg-card-hover); }
+.bloc-roster-card.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+.bloc-roster-meta { min-width: 0; flex: 1; }
+.bloc-roster-meta strong { display: block; font-size: 0.86rem; color: var(--text-strong); margin-bottom: 3px; }
+.bloc-roster-note { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
+
 @media (max-width: 860px) {
+  .bm-steps-grid { grid-template-columns: 1fr; }
   .profile-grid, .ug-update-grid, .arceus-split { grid-template-columns: 1fr; }
   .tier-row, .slm-tier-row { grid-template-columns: 1fr; }
   .tier-badge-col, .slm-tier-badge { flex-direction: row; gap: 10px; padding: 10px; }

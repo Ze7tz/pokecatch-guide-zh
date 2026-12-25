@@ -20,10 +20,14 @@
   } = app;
 
   const BOX_STORAGE_KEY = 'pokecatch-zh-box-v2';
+  const BOX_META_STORAGE_KEY = 'pokecatch-zh-box-meta-v1';
   const LEGACY_BOX_KEY = 'pokecatch-zh-box-v1';
   const BAY_STORAGE_KEY = 'pokecatch-zh-bays-v1';
   const SHINYDEX_STORAGE_KEY = 'pokecatch-zh-shinydex-v1';
   const REGION_NAMES = ['关都', '城都', '丰缘', '神奥', '合众', '卡洛斯'];
+  const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+  const TASTE_STAT_LABELS = { atk: '攻', def: '防', spa: '特攻', spd: '特防', spe: '速' };
+  const BOOKMARKLET_URL = 'javascript:(function%20S0(e)%7Bif(location.origin!%3D%3D%22https%3A%2F%2Fpokecatch-online.app%22)return%20alert(%22%E8%AF%B7%E5%9C%A8%E6%B8%B8%E6%88%8F%E9%A1%B5%E4%BD%BF%E7%94%A8%20%2F%20Open%20the%20game%20first%22)%3Bconst%20a%3DlocalStorage.getItem(%22gachamon-save-v1%22)%3Bif(!a)return%20alert(%22%E6%9C%AA%E6%89%BE%E5%88%B0%E6%9C%AC%E6%9C%BA%E5%AD%98%E6%A1%A3%20%2F%20No%20local%20save%22)%3Bconst%20r%3Dnew%20Blob(%5BJSON.stringify(e(JSON.parse(a)))%5D%2C%7Btype%3A%22application%2Fjson%22%7D)%2Ct%3Ddocument.createElement(%22a%22)%3Bt.href%3DURL.createObjectURL(r)%2Ct.download%3D%22pokecatch-box.json%22%2Ct.click()%2CsetTimeout(()%3D%3EURL.revokeObjectURL(t.href)%2C3e4)%7D)(function%20g1(e)%7Bvar%20k%2Cu%2Cg%2Cp%2Cs%2Cy%2Ch%2Cj%3Bconst%20a%3D%5B%5D%2Cr%3D%5B%5D%2Ct%3Dnew%20Map%2Ci%3D(k%3De.candy)%3D%3Dnull%3Fvoid%200%3Ak.run%2Cd%3D%5B%22atk%22%2C%22spa%22%2C%22def%22%2C%22spd%22%2C%22spe%22%5D%3Bfunction%20l(b%2Cz)%7Bvar%20v%2Cx%2CS%2CA%3Bif(b.lent)return%3Bz%3D%3D%3D%22box%22%26%26b.uid!%3Dnull%26%26t.set(b.uid%2Ca.length)%2Cz%3D%3D%3D%22box%22%26%26i%26%26b.uid!%3Dnull%26%26i.mons.some(R%3D%3ER.src%3D%3D%3Db.uid)%26%26r.push(a.length)%3Bconst%20q%3Db.reg%3D%3D%3D%22kanto2%22%3F%22johto%22%3Ab.reg%7C%7C%22kanto%22%2CI%3D%7B%7D%3Bfor(const%20R%20of%20d)(x%3D(v%3Db.taste)%3D%3Dnull%3Fvoid%200%3Av.up)!%3Dnull%26%26x%5BR%5D%26%26(I%5BR%5D%3DNumber(b.taste.up%5BR%5D))%3Ba.push(%7Bid%3ANumber(b.id)%2Clevel%3ANumber(b.level)%2Crank%3ANumber(b.rank%3F%3F0)%2Cshiny%3A!!b.shiny%2Csource%3Az%2Caway%3Aq%3D%3D%3D((S%3De.link)%3D%3Dnull%3Fvoid%200%3AS.to)%2Cup%3AI%2Ch%3Ad.includes((A%3Db.taste)%3D%3Dnull%3Fvoid%200%3AA.h)%3Fb.taste.h%3A%22%22%2Cban%3A(b.ban%3F%3F%5B%5D).filter(R%3D%3E%2F%5E%5Ba-z0-9-%5D%2B%24%2F.test(R)%26%26typeof%20R%3D%3D%22string%22)%7D)%7Dfor(const%20b%20of%20e.mons)l(b%2C%22box%22)%3Bfor(const%20b%20of((u%3De.under)%3D%3Dnull%3Fvoid%200%3Au.slots)%3F%3F%5B%5D)for(const%20z%20of%20b.mons%3F%3F%5B%5D)l(z%2C%22under%22)%3Bfor(const%20b%20of((g%3De.pension)%3D%3Dnull%3Fvoid%200%3Ag.mons)%3F%3F%5B%5D)l(b.mon%2C%22daycare%22)%3Bconst%20n%3DObject.keys(e.dex%3F%3F%7B%7D).filter(b%3D%3E%7Bvar%20z%3Breturn(z%3De.dex%5Bb%5D)%3D%3Dnull%3Fvoid%200%3Az.shiny%7D).map(Number)%3Blet%20o%3Bif(e.dex%26%26e.seen)%7Bconst%20b%3Dnew%20Set(a.map(v%3D%3Ev.id))%2Cz%3Dnew%20Set(a.filter(v%3D%3Ev.shiny).map(v%3D%3Ev.id))%3Bfor(const%20v%20of%5Be.tradeOut%2Ce.tradeIn%2C...e.worldOuts%3F%3F%5B%5D%2C...e.mktOut%3F%3F%5B%5D%5D)v!%3Dnull%26%26v.mon%26%26b.add(Number(v.mon.id))%2C(p%3Dv%3D%3Dnull%3Fvoid%200%3Av.mon)!%3Dnull%26%26p.shiny%26%26z.add(Number(v.mon.id))%3Bfor(const%20v%20of%5Bb%2Cz%5D)for(const%20x%20of%20v)x%3E%3D49301%26%26x%3C%3D49317%26%26v.add(493)%3Bconst%20q%3D%5B%5D%2CI%3D%5B%5D%3Bfor(const%20v%20of%20new%20Set(%5B...Object.keys(e.dex)%2C...Object.keys(e.seen)%5D))e.dex%5Bv%5D%26%26b.has(Number(v))%3Fq.push(Number(v))%3A(e.dex%5Bv%5D%7C%7Ce.seen%5Bv%5D)%26%26I.push(Number(v))%3Bif(o%3D%7Bcaught%3Aq%2Cseen%3AI%7D%2Ce.seenShiny)%7Bconst%20v%3Dnew%20Set(%5B...n%2C...Object.keys(e.seenShiny).filter(x%3D%3Ee.seenShiny%5Bx%5D).map(Number)%5D)%3Bo.shiny%3D%7Bcaught%3A%5B...z%5D%2Cseen%3A%5B...v%5D.filter(x%3D%3E!z.has(x))%7D%7D%7Dconst%20f%3De.under%2Cw%3Df%26%26%7Bextra%3Af.extra%3F%3F0%2Cslots%3AMath.max(1%2B(f.extra%3F%3F0)%2C((s%3Df.slots)%3D%3Dnull%3Fvoid%200%3As.length)%3F%3F0)%2Cbest%3Af.best%3F%3F0%7D%3Bif(w)%7Bconst%20b%3Dv%3D%3EArray.isArray(v)%3Fv.filter(x%3D%3Et.has(x)).map(x%3D%3Et.get(x))%3A%5B%5D%2Cz%3Db(e.road)%2Cq%3D%5B...new%20Set(Object.entries(e.eventTeams%3F%3F%7B%7D).flatMap((%5Bv%2Cx%5D)%3D%3Ev.startsWith(%22raid%3A%22)%3Fb(x)%3A%5B%5D))%5D%2CI%3DArray.from(%7Blength%3Aw.slots%7D%2C(v%2Cx)%3D%3E%7Bvar%20S%3Breturn%20b((S%3De.eventTeams)%3D%3Dnull%3Fvoid%200%3AS%5B%22under%3A%22%2Bx%5D)%7D)%3B(z.length%7C%7Cq.length%7C%7CI.some(v%3D%3Ev.length))%26%26(w.assignments%3D%7Broad%3Az%2Craid%3Aq%2Cdrafts%3AI%7D)%7Dlet%20c%3Bif(%22adv%22in%20e%7C%7Ce.elite%7C%7Ce.eliteLeague)%7Bconst%20b%3D%5B1%2C2%2C3%2C4%2C5%5D%2Cz%3D%7B%7D%2Cq%3D%7B%7D%3Bfor(const%5BI%2Cv%5Dof%20Object.entries(e.elite%3F%3F%7B%7D))%7Bif(!v%7C%7C!Number.isInteger(Number(I)))continue%3Bconst%20x%3Db.map(S%3D%3E%7Bvar%20A%3Breturn%5B%22gem%22%2C%22item%22%2C%22frame%22%2C%22capture%22%2C%22shiny%22%5D.includes((A%3Dv.got)%3D%3Dnull%3Fvoid%200%3AA%5BS%5D)%3Fv.got%5BS%5D%3A%22%22%7D)%3Bz%5BI%5D%3D%7Bbest%3Av.r%3Fv.r.t%3F%3F0%3Av.t%3F%3F0%2Cgot%3Ax%2Ccaptured%3A!!((y%3Dv.mc)!%3Dnull%26%26y.caught)%7C%7Cx%5B0%5D%3D%3D%3D%22capture%22%7D%7Dfor(const%5BI%2Cv%5Dof%20Object.entries(e.eliteLeague%3F%3F%7B%7D))%7Bif(!v%7C%7C!%5B%22kanto%22%2C%22johto%22%2C%22hoenn%22%2C%22sinnoh%22%2C%22unova%22%2C%22kalos%22%5D.includes(I))continue%3Bconst%20x%3Db.map(S%3D%3E%7Bvar%20A%2CR%3Breturn((A%3Dv.gems)%3D%3Dnull%3Fvoid%200%3AA%5BS%5D)%3D%3D%3Dnull%3Fnull%3A((R%3Dv.gems)%3D%3Dnull%3Fvoid%200%3AR%5BS%5D)%3F%3F%22%22%7D)%3Bq%5BI%5D%3D%7Bbest%3Av.t%3F%3F0%2Cgems%3Ax%7D%7Dif(c%3D%7Bzones%3Az%2Cleagues%3Aq%7D%2C%22adv%22in%20e)%7Bconst%20I%3D((h%3De.adv)%3D%3Dnull%3Fvoid%200%3Ah.badges)%3F%3F%5B%5D%2Cx%3D%5B%5B%22kanto%22%2C13%2C%22Ma%C3%AEtre%22%5D%2C%5B%22johto%22%2C29%2C%22Ma%C3%AEtre%20Johto%22%5D%2C%5B%22hoenn%22%2C47%2C%22Ma%C3%AEtre%20Hoenn%22%5D%2C%5B%22sinnoh%22%2C64%2C%22Ma%C3%AEtre%20Sinnoh%22%5D%2C%5B%22unova%22%2C82%2C%22Ma%C3%AEtre%20Unys%22%5D%2C%5B%22kalos%22%2C100%2C%22Ma%C3%AEtre%20Kalos%22%5D%5D.filter((%5B%2CS%2CA%5D)%3D%3E%7Bvar%20R%3Breturn((R%3De.adv)%3D%3Dnull%3Fvoid%200%3AR.unlocked)%3ES%7C%7CI.includes(A)%7D).map((%5BS%5D)%3D%3ES)%3Bc.access%3D%7Bunderground%3AI.includes(%22For%C3%AAt%22)%2Cregions%3Ax%2Cforms%3A%5B386%2C38601%2C38602%2C38603%5D.every(S%3D%3E%7Bvar%20A%3Breturn!!((A%3De.dex)!%3Dnull%26%26A%5BS%5D)%7D)%7D%7D%7Dreturn%7Bformat%3A%22pc-box-1%22%2CownedOnly%3A!0%2Cmons%3Aa%2CshinyDex%3An%2C...o%26%26%7BdexDisplay%3Ao%7D%2C...c%26%26%7BeliteProgress%3Ac%7D%2CautoSwitch%3Ae.autoSwitch!%3D%3D!1%2ClinkTo%3A((j%3De.link)%3D%3Dnull%3Fvoid%200%3Aj.to)%3F%3Fnull%2C...w%26%26%7Bunderground%3Aw%7D%2C...i%26%26%7BfactoryIndices%3Ar%7D%7D%7D)';
   const RARITIES = new Map([
     ['supreme', ['至尊', 'var(--rarity-supreme)']],
     ['legendary', ['传说', 'var(--rarity-legendary)']],
@@ -81,6 +85,7 @@
   }
 
   function saveShinyDex() {
+    clearUnitEvalCache();
     try { localStorage.setItem(SHINYDEX_STORAGE_KEY, JSON.stringify(shinyDexPct)); } catch {}
     window.PCApp?.syncShinyDex?.(shinyDexPct);
   }
@@ -91,8 +96,17 @@
 
   // ==================== 状态与持久化 ====================
   let box = {};
+  let boxMeta = {}; // { [unitKey]: { level?: number, up?: Record<string,number>, h?: string, ban?: string[] } }
   let boxView = 'owned';
   let boxLimit = 60;
+  const unitEvalCache = new Map();
+  function clearUnitEvalCache() { unitEvalCache.clear(); }
+  const changeListeners = [];
+  function notifyBoxChange() {
+    for (const fn of changeListeners) {
+      try { fn(); } catch {}
+    }
+  }
 
   let bayConfigs = ['flooded', 'volcanic', 'crystal', 'tunnels'];
   let dispatchView = 'bays';
@@ -141,6 +155,40 @@
     return clean;
   }
 
+  function sanitizeMetaEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const lv = Math.max(1, Math.min(100, Math.round(Number(raw.level) || 100)));
+    const up = {};
+    if (raw.up && typeof raw.up === 'object') {
+      for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) {
+        const v = Number(raw.up[k]);
+        if (Number.isFinite(v) && v > 0) up[k] = Math.min(25, Math.round(v * 1e4) / 1e4);
+      }
+    }
+    const h = ['atk', 'def', 'spa', 'spd', 'spe'].includes(raw.h) ? raw.h : '';
+    const ban = Array.isArray(raw.ban)
+      ? [...new Set(raw.ban.filter((s) => typeof s === 'string' && /^[a-z0-9-]+$/.test(s)))]
+      : [];
+    const hasUp = Object.keys(up).length > 0;
+    if (lv >= 100 && !hasUp && !h && !ban.length) return null;
+    const out = {};
+    if (lv < 100) out.level = lv;
+    if (hasUp) out.up = up;
+    if (h) out.h = h;
+    if (ban.length) out.ban = ban;
+    return out;
+  }
+
+  function sanitizeBoxMeta(rawObj) {
+    const clean = {};
+    if (!rawObj || typeof rawObj !== 'object') return clean;
+    for (const [k, v] of Object.entries(rawObj)) {
+      const m = sanitizeMetaEntry(v);
+      if (m) clean[k] = m;
+    }
+    return clean;
+  }
+
   function loadBox() {
     try {
       const rawV2 = localStorage.getItem(BOX_STORAGE_KEY);
@@ -153,6 +201,10 @@
           saveBox();
         }
       }
+    } catch {}
+    try {
+      const rawMeta = localStorage.getItem(BOX_META_STORAGE_KEY);
+      if (rawMeta) boxMeta = sanitizeBoxMeta(JSON.parse(rawMeta));
     } catch {}
     try {
       const rawBays = localStorage.getItem(BAY_STORAGE_KEY);
@@ -178,7 +230,176 @@
   }
 
   function saveBox() {
+    clearUnitEvalCache();
     try { localStorage.setItem(BOX_STORAGE_KEY, JSON.stringify(box)); } catch {}
+  }
+
+  function saveBoxMeta() {
+    clearUnitEvalCache();
+    try { localStorage.setItem(BOX_META_STORAGE_KEY, JSON.stringify(boxMeta)); } catch {}
+  }
+
+  function getUnitMeta(unitKey) {
+    return boxMeta[unitKey] || null;
+  }
+
+  function calcTasteMult(meta, statKey) {
+    if (!meta || !statKey || statKey === 'hp') return 1;
+    const tCfg = window.PC_ENGINE_DATA?.tastes || { max: 25, cap: 0.2, lin: 0.4, dis0: 0.2 };
+    const lv = meta.up?.[statKey] || 0;
+    const u = Math.min(Math.max(+lv || 0, 0), tCfg.max) / tCfg.max;
+    const eff = lv > 0 ? tCfg.cap * ((1 - tCfg.lin) * (1 - (1 - u) * (1 - u)) + tCfg.lin * u) : 0;
+    const dis = statKey === meta.h ? tCfg.dis0 : 0;
+    return Math.max(0.5, 1 + eff - dis);
+  }
+
+  function calcUnitRealStats(entry, rank, shiny, meta = null, weights = null) {
+    const lv = Math.max(1, Math.min(100, Math.round(meta?.level || 100)));
+    const mult = getMultiplier(rank, shiny, entry);
+    const w0 = weights ? weights[0] : 1;
+    const w1 = weights ? weights[1] : 1;
+    const w2 = weights ? weights[2] : 1;
+    const w3 = weights ? weights[3] : 1;
+    const w4 = weights ? weights[4] : 1;
+    const w5 = weights ? weights[5] : 1;
+    const s = entry.stats;
+    const hpBase = Math.max(1, Math.floor((Math.floor(2 * s[0] * w0 * lv / 100) + lv + 10) * mult));
+    const hpScale = Math.min(2.5, 1 + 1.5 * lv / 100) * 1.1;
+    const statOf = (raw, w, key) => Math.max(1, Math.floor((Math.floor(2 * raw * w * lv / 100) + 5) * mult * calcTasteMult(meta, key)));
+    return {
+      level: lv,
+      hp: Math.max(1, Math.floor(hpBase * hpScale)),
+      atk: statOf(s[1], w1, 'atk'),
+      def: statOf(s[2], w2, 'def'),
+      spa: statOf(s[3], w3, 'spa'),
+      spd: statOf(s[4], w4, 'spd'),
+      spe: statOf(s[5], w5 > 0 ? w5 : 1, 'spe'),
+      useSpeed: w5 > 0,
+    };
+  }
+
+  function getUnitMoves(entry, meta = null) {
+    const profile = weightData.profiles[entry.id];
+    if (!profile) return [];
+    const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
+    const t0 = scoring.TYPE_IDX[defendingTypes[0]] ?? 0;
+    const t1 = defendingTypes[1] ? (scoring.TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
+    const lv = meta?.level || 100;
+    const banSet = meta?.ban?.length ? new Set(meta.ban) : null;
+    if (lv >= 100 && !banSet) return scoring.getCompactMoves(profile[4], t0, t1);
+    const filtered = profile[4].filter((m) => (m[6] || 1) <= lv && (!banSet || !banSet.has(m[5])));
+    const useMoves = filtered.length ? filtered : profile[4];
+    return scoring.getCompactMoves(useMoves, t0, t1);
+  }
+
+  function computeShinyDexPctFromIds(shinyIds) {
+    const regions = window.PC_ENGINE_DATA?.shinyDexRegions;
+    if (!Array.isArray(regions) || regions.length !== 6 || !Array.isArray(shinyIds)) return null;
+    const ownedSet = new Set(shinyIds.map(Number));
+    return regions.map((ids) => {
+      if (!ids.length) return 0;
+      let got = 0;
+      for (let i = 0; i < ids.length; i++) if (ownedSet.has(ids[i])) got++;
+      return Math.max(0, Math.min(100, Math.floor((100 * got) / ids.length)));
+    });
+  }
+
+  function importBoxPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+    // 1. 书签一键导出格式 pc-box-1（直接覆盖现有电脑与扩展元数据，并自动同步 6 地区异色图鉴）
+    if (parsed.format === 'pc-box-1' && Array.isArray(parsed.mons)) {
+      const nextBox = {};
+      const nextMeta = {};
+      const bestScore = new Map();
+      let rawCount = 0;
+      let skippedUnknown = 0;
+      let withTaste = 0;
+      let withBan = 0;
+
+      for (const m of parsed.mons) {
+        if (!m || typeof m !== 'object') continue;
+        rawCount++;
+        const id = Number(m.id);
+        const entry = pokemonById.get(id);
+        if (!entry) { skippedUnknown++; continue; }
+        const isShiny = Boolean(m.shiny && canHaveShiny(entry));
+        const variant = isShiny ? 's' : 'n';
+        const rank = clampRank(m.rank);
+        const lv = Math.max(1, Math.min(100, Math.round(Number(m.level) || 100)));
+        const meta = sanitizeMetaEntry({ level: lv, up: m.up, h: m.h, ban: m.ban });
+        const upSum = meta?.up ? Object.values(meta.up).reduce((a, b) => a + b, 0) : 0;
+        const banCnt = meta?.ban?.length || 0;
+        const unitKey = `${id}:${variant}`;
+        // 重复个体自动保留最强一只（高阶 > 高级 > 口味拉满 > 禁招优化）
+        const qual = rank * 1e6 + lv * 1e3 + upSum * 10 + (banCnt > 0 ? 1 : 0);
+        if (bestScore.has(unitKey) && qual <= bestScore.get(unitKey)) continue;
+        bestScore.set(unitKey, qual);
+        if (!nextBox[id]) nextBox[id] = {};
+        nextBox[id][variant] = { rank };
+        if (meta) nextMeta[unitKey] = meta;
+        else delete nextMeta[unitKey];
+      }
+
+      for (const meta of Object.values(nextMeta)) {
+        if (meta.up || meta.h) withTaste++;
+        if (meta.ban?.length) withBan++;
+      }
+
+      box = nextBox;
+      boxMeta = nextMeta;
+      excludedUnitKeys.clear();
+      excludeHistory.length = 0;
+
+      const autoPct = computeShinyDexPctFromIds(parsed.shinyDex);
+      if (autoPct) {
+        shinyDexPct = autoPct;
+        saveShinyDex();
+        renderShinyDexPanel();
+      }
+      saveBox();
+      saveBoxMeta();
+      boxView = 'owned';
+      renderBoxTab();
+      renderDispatchPanel();
+      notifyBoxChange();
+      const totalUnique = getAllOwnedUnits(true).length;
+      return {
+        format: 'pc-box-1',
+        rawCount,
+        totalUnique,
+        skippedUnknown,
+        withTaste,
+        withBan,
+        autoPct,
+      };
+    }
+
+    // 2. 本站旧格式 v1/v2/v3 JSON（同样直接覆盖）
+    const incoming = parsed.box && typeof parsed.box === 'object' ? parsed.box : parsed;
+    box = sanitizeBoxData(incoming);
+    boxMeta = parsed.boxMeta && typeof parsed.boxMeta === 'object' ? sanitizeBoxMeta(parsed.boxMeta) : {};
+    excludedUnitKeys.clear();
+    excludeHistory.length = 0;
+    if (Array.isArray(parsed.bays) && parsed.bays.length === 4) {
+      bayConfigs = parsed.bays.map((k) => (k === '' || zoneByKey.has(k) ? k : ''));
+      saveBays();
+      renderBaySelectors();
+    }
+    if (Array.isArray(parsed.shinyDexPct) && parsed.shinyDexPct.length === 6) {
+      shinyDexPct = parsed.shinyDexPct.map((v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))));
+      saveShinyDex();
+      renderShinyDexPanel();
+    }
+    saveBox();
+    saveBoxMeta();
+    boxView = 'owned';
+    renderBoxTab();
+    renderDispatchPanel();
+    notifyBoxChange();
+    return {
+      format: 'legacy',
+      totalUnique: getAllOwnedUnits(true).length,
+    };
   }
 
   function saveBays() {
@@ -219,20 +440,26 @@
     return env;
   }
 
-  function evaluatePokemonForUnderground(entry, rank = 0, shiny = false) {
+  function evaluatePokemonForUnderground(entry, rank = 0, shiny = false, customMeta = undefined) {
     const profile = weightData.profiles[entry.id];
     if (!profile) return null;
     const isShiny = Boolean(shiny && canHaveShiny(entry));
+    const variant = isShiny ? 's' : 'n';
+    const unitKey = `${entry.id}:${variant}`;
+    const cacheKey = customMeta === undefined ? `${unitKey}:${rank}` : null;
+    if (cacheKey && unitEvalCache.has(cacheKey)) return unitEvalCache.get(cacheKey);
+    const meta = customMeta === undefined ? getUnitMeta(unitKey) : customMeta;
     const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
     const mult = getMultiplier(rank, isShiny, entry);
     const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
     const t0 = scoring.TYPE_IDX[defendingTypes[0]] ?? 0;
     const t1 = defendingTypes[1] ? (scoring.TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
-    const moves = scoring.getCompactMoves(profile[4], t0, t1);
-    const realStats = scoring.calcRealStats(entry.stats, mult, weights, 1);
+    const moves = getUnitMoves(entry, meta);
+    const realStats = calcUnitRealStats(entry, rank, isShiny, meta, weights);
+    const lvFactor = (realStats.level || 100) / 100;
 
-    // 复用 scoring.js v2 真实敌池单卡评分（用于电脑卡片展示与六区榜）
-    const scaledBaseStats = entry.stats.map((s) => s * (mult / R5_MULT));
+    // 复用 scoring.js v2 真实敌池单卡评分（计入真实等级与口味方块倍率）
+    const scaledBaseStats = entry.stats.map((s, idx) => s * (mult / R5_MULT) * lvFactor * (idx === 0 ? 1 : calcTasteMult(meta, STAT_KEYS[idx])));
     const res = scoring.weightedScore('underground', weights, scaledBaseStats, profile, weightData.chart, defendingTypes, entry.id, weightData, scoringTypes);
 
     const zones = ZONES.map((z) => {
@@ -253,14 +480,16 @@
 
     const bestZone = zones.reduce((a, b) => (b.power > a.power ? b : a));
     const avgPower = zones.reduce((s, z) => s + z.power, 0) / zones.length;
-    return {
+    const result = {
       entry,
       id: entry.id,
       speciesId: entry.baseId ?? entry.id,
       rank,
+      level: realStats.level,
       shiny: isShiny,
-      variant: isShiny ? 's' : 'n',
-      unitKey: `${entry.id}:${isShiny ? 's' : 'n'}`,
+      variant,
+      unitKey,
+      meta,
       mult,
       t0,
       t1,
@@ -272,6 +501,8 @@
       avgPower,
       matchups: {},
     };
+    if (cacheKey) unitEvalCache.set(cacheKey, result);
+    return result;
   }
 
   function getAllOwnedUnits(ignoreExcluded = false) {
@@ -882,6 +1113,7 @@
     const cur = box[id] ? { ...box[id] } : {};
     if (rankOrNull === null) {
       delete cur[variant];
+      delete boxMeta[`${id}:${variant}`];
       excludedUnitKeys.delete(`${id}:${variant}`);
     } else {
       cur[variant] = { rank: clampRank(rankOrNull) };
@@ -890,8 +1122,10 @@
     else box[id] = cur;
 
     saveBox();
+    saveBoxMeta();
     renderBoxTab();
     renderDispatchPanel();
+    notifyBoxChange();
   }
 
   function loadStarterBox() {
@@ -928,6 +1162,7 @@
     saveBox();
     renderBoxTab();
     renderDispatchPanel();
+    notifyBoxChange();
     showToast('已导入热门主力预设（含火山/水淹/水晶/坑道联防核心），可自由修改！');
   }
 
@@ -998,7 +1233,7 @@
       slider.type = 'range';
       slider.min = '0';
       slider.max = '100';
-      slider.step = '10';
+      slider.step = '1';
       slider.value = String(pct);
       slider.oninput = () => {
         shinyDexPct[idx] = Number(slider.value);
@@ -1006,6 +1241,7 @@
         bonusSpan.textContent = `${shinyDexPct[idx]}% → +${Math.floor(shinyDexPct[idx] / 10) * 2}%`;
         renderBoxTab();
         renderDispatchPanel();
+        notifyBoxChange();
       };
       item.append(top, slider);
       grid.append(item);
@@ -1041,6 +1277,7 @@
       renderShinyDexPanel();
       renderBoxTab();
       renderDispatchPanel();
+      notifyBoxChange();
       showToast('已将 6 地区异色图鉴完成度重置为 50% (+10%)');
     };
     renderShinyDexPanel();
@@ -1048,24 +1285,89 @@
       switchTab('tab-underground');
       setTimeout(() => $('ug-dispatch-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     };
+    $('box-btn-jump-daily').onclick = () => {
+      switchTab('tab-daily');
+    };
+
+    // 📎 浏览器书签一键导出与 JSON 文件拖拽覆盖导入
+    const bmLink = $('box-bookmarklet-link');
+    bmLink.href = BOOKMARKLET_URL;
+    bmLink.onclick = (e) => {
+      e.preventDefault();
+      showToast('请按住此按钮直接【拖拽】到浏览器书签栏，再切到游戏页面点击该书签即可导出 JSON！');
+    };
+    $('box-btn-copy-bm').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(BOOKMARKLET_URL);
+        showToast('已复制书签代码！在浏览器新建书签并将网址粘贴为刚复制的代码即可');
+      } catch {
+        $('io-title').textContent = '复制一键导出书签代码';
+        $('io-desc').textContent = '在浏览器新建书签，名称填「导出 PokéCatch Box」，网址粘贴下面全部内容：';
+        $('io-textarea').value = BOOKMARKLET_URL;
+        $('io-action-btn').textContent = '全选文本';
+        $('io-action-btn').onclick = () => { $('io-textarea').select(); showToast('请按 Ctrl+C 复制'); };
+        $('io-dialog').showModal();
+      }
+    };
+
+    const handleImportFile = (file) => {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const info = importBoxPayload(parsed);
+          if (info.format === 'pc-box-1') {
+            showToast(
+              `已覆盖导入 ${info.totalUnique} 只独立个体（原文件 ${info.rawCount} 只 · 保留 ${info.withTaste} 只口味 / ${info.withBan} 只禁招）${info.autoPct ? '，6 地区异色图鉴已自动同步！' : ''}`
+            );
+          } else {
+            showToast(`已覆盖导入 ${info.totalUnique} 只独立个体！`);
+          }
+        } catch {
+          showToast('JSON 文件格式无效，请确认上传的是 pokecatch-box.json 或本站导出的存档');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    const fileInput = $('box-file-input');
+    const dropzone = $('box-dropzone');
+    fileInput.onchange = () => {
+      const f = fileInput.files?.[0];
+      if (f) handleImportFile(f);
+      fileInput.value = '';
+    };
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
+    dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleImportFile(f);
+    };
 
     $('box-btn-clear').onclick = () => {
       const cnt = getAllOwnedUnits(true).length;
       if (!cnt) { showToast('电脑当前已为空'); return; }
       if (!confirm(`确定要清空宝可梦电脑中已录入的 ${cnt} 只宝可梦吗？（建议先导出备份）`)) return;
       box = {};
+      boxMeta = {};
       excludedUnitKeys.clear();
       excludeHistory.length = 0;
       saveBox();
+      saveBoxMeta();
       renderBoxTab();
       renderDispatchPanel();
+      notifyBoxChange();
       showToast('已清空宝可梦电脑');
     };
 
     $('box-btn-export').onclick = () => {
       $('io-title').textContent = '导出我的宝可梦电脑存档 JSON';
-      $('io-desc').textContent = '复制以下 JSON 可随时备份或迁移到其他浏览器（普通 n 与异色 s 独立保存）：';
-      $('io-textarea').value = JSON.stringify({ version: 3, box, bays: bayConfigs, shinyDexPct }, null, 2);
+      $('io-desc').textContent = '复制以下 JSON 可随时备份或迁移到其他浏览器（含普通/异色、等级、口味与禁招元数据）：';
+      $('io-textarea').value = JSON.stringify({ version: 3, box, boxMeta, bays: bayConfigs, shinyDexPct }, null, 2);
       $('io-action-btn').textContent = '📋 复制到剪贴板';
       $('io-action-btn').onclick = async () => {
         try {
@@ -1080,30 +1382,20 @@
     };
 
     $('box-btn-import').onclick = () => {
-      $('io-title').textContent = '导入宝可梦电脑存档 JSON';
-      $('io-desc').textContent = '粘贴之前导出的宝可梦电脑 JSON（兼容 v1/v2/v3 格式）并点击导入：';
+      $('io-title').textContent = '导入宝可梦电脑存档 JSON（覆盖当前电脑）';
+      $('io-desc').textContent = '粘贴书签导出的 pokecatch-box.json（pc-box-1）或本站导出的存档 JSON，确认后将直接覆盖现有电脑数据：';
       $('io-textarea').value = '';
-      $('io-action-btn').textContent = '✅ 确认导入';
+      $('io-action-btn').textContent = '✅ 确认覆盖导入';
       $('io-action-btn').onclick = () => {
         try {
           const parsed = JSON.parse($('io-textarea').value);
-          const incoming = parsed.box && typeof parsed.box === 'object' ? parsed.box : parsed;
-          box = sanitizeBoxData(incoming);
-          if (Array.isArray(parsed.bays) && parsed.bays.length === 4) {
-            bayConfigs = parsed.bays.map((k) => (k === '' || zoneByKey.has(k) ? k : ''));
-            saveBays();
-          }
-          if (Array.isArray(parsed.shinyDexPct) && parsed.shinyDexPct.length === 6) {
-            shinyDexPct = parsed.shinyDexPct.map((v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))));
-            saveShinyDex();
-            renderShinyDexPanel();
-          }
-          saveBox();
-          boxView = 'owned';
-          renderBoxTab();
-          renderDispatchPanel();
+          const info = importBoxPayload(parsed);
           $('io-dialog').close();
-          showToast(`成功导入 ${getAllOwnedUnits(true).length} 只独立个体！`);
+          if (info.format === 'pc-box-1') {
+            showToast(`已覆盖导入 ${info.totalUnique} 只个体（含 ${info.withTaste} 只口味 / ${info.withBan} 只禁招）并自动同步 6 地区异色图鉴！`);
+          } else {
+            showToast(`已覆盖导入 ${info.totalUnique} 只独立个体！`);
+          }
         } catch {
           showToast('JSON 格式无效，请检查后重试');
         }
@@ -1131,11 +1423,19 @@
         if (rec.s.rank === 5) maxRankCount++;
       }
     }
+    let tasteCount = 0;
+    let banCount = 0;
+    for (const meta of Object.values(boxMeta)) {
+      if (meta.up || meta.h) tasteCount++;
+      if (meta.ban?.length) banCount++;
+    }
     const totalUnits = normalCount + shinyCount;
     $('box-stats-pills').innerHTML = `
       <span class="metric-badge">📦 电脑总计：<strong>${totalUnits}</strong> 只（普通 ${normalCount} · ✨异色 ${shinyCount}）</span>
       <span class="metric-badge">⭐ 已升阶：<strong>${rankedCount}</strong> 只</span>
       <span class="metric-badge">👑 满阶 ★5：<strong>${maxRankCount}</strong> 只</span>
+      ${tasteCount ? `<span class="metric-badge">🍬 含口味加成：<strong>${tasteCount}</strong> 只</span>` : ''}
+      ${banCount ? `<span class="metric-badge">🚫 含禁招优化：<strong>${banCount}</strong> 只</span>` : ''}
     `;
   }
 
@@ -1228,9 +1528,15 @@
       if (p.isMega) tRow.append(el('span', '⚡超级', 'rarity-tag mega-pill'));
 
       const subInfo = [];
-      if (evalN) subInfo.push(`普×${num2.format(evalN.mult)}`);
-      if (evalS) subInfo.push(`异×${num2.format(evalS.mult)}`);
-      const subLine = subInfo.length ? `${subInfo.join(' / ')} · 最优${bestMeta?.name || ''}` : p.en;
+      if (evalN) subInfo.push(`普×${num2.format(evalN.mult)}${evalN.level < 100 ? `(Lv.${evalN.level})` : ''}`);
+      if (evalS) subInfo.push(`异×${num2.format(evalS.mult)}${evalS.level < 100 ? `(Lv.${evalS.level})` : ''}`);
+      const topMeta = topEval?.meta;
+      if (topMeta?.up) {
+        const upTags = Object.entries(topMeta.up).map(([k, v]) => `${TASTE_STAT_LABELS[k] || k}+${Math.round(v)}`).join('/');
+        if (upTags) subInfo.push(`🍬${upTags}`);
+      }
+      if (topMeta?.ban?.length) subInfo.push(`🚫禁${topMeta.ban.length}招`);
+      const subLine = subInfo.length ? `${subInfo.join(' · ')} · 最优${bestMeta?.name || ''}` : p.en;
 
       main.append(
         createSprite(p.id),
@@ -1590,14 +1896,29 @@
     syncDialogControls,
     canHaveShiny,
     refreshOnWeightChange() {
+      clearUnitEvalCache();
       computeReferenceScore();
       renderBoxTab();
       renderDispatchPanel();
+      notifyBoxChange();
     },
+    onBoxChange(fn) {
+      if (typeof fn === 'function') changeListeners.push(fn);
+    },
+    getAllOwnedUnits,
+    getUnitMeta,
+    calcTasteMult,
+    calcUnitRealStats,
+    getUnitMoves,
+    isValidTeam,
+    importBoxPayload,
+    loadStarterBox,
     evaluatePokemonForUnderground,
     computeOptimalDispatch,
     simulateTeamFloors,
     getMultiplier,
+    getRegionGen,
+    getShinyBonusFactor,
   };
 
   computeReferenceScore();

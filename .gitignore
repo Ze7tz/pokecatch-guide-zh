@@ -14,5 +14,8 @@ _site/
 tmp/
 temp/
 
-# 临时抓取的游戏源码（勿提交）
+# 临时抓取的游戏源码与本地测试存档（勿提交）
 app.*.js
+app.*.json
+pokecatch-box.json
+导出我的box.txt

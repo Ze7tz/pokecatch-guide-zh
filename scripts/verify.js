@@ -16,8 +16,8 @@ for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 }
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 
-// Check every $('id') in app.js, type-tools.js, and box-dispatch.js exists in index.html
-for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js']) {
+// Check every $('id') in app.js, type-tools.js, box-dispatch.js, and daily-dispatch.js exists in index.html
+for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/daily-dispatch.js']) {
   const srcCode = fs.readFileSync(path.join(root, fname), 'utf8');
   const missingIds = [...new Set([...srcCode.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]))].filter(id => !htmlIds.has(id));
   if (missingIds.length) throw new Error('Missing DOM IDs referenced in ' + fname + ': ' + missingIds.join(', '));
@@ -203,6 +203,42 @@ if (volcIds.includes(103) || (volcOnly.sim?.avg || 0) < 340) {
   throw new Error('Volcanic optimal team fell into weak trap: ' + volcIds.join(',') + ' avg=' + (volcOnly.sim?.avg || 0));
 }
 console.log('Box dispatch check: 4 teams (12/12 picks, ★5 powerhouses:', highRankPicked + '/12) | Avg sim floor:', avgSimFloor.toFixed(1), '| Volcanic solo:', volcOnly.picks.map(p => p.unit.entry.name).join('+') + '(' + volcOnly.sim.avg.toFixed(1) + 'F)');
+
+// 6. Regression check: pc-box-1 import + Daily Activity (CandyRun 6-mon + BlocBoss 10-mon)
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/daily-dispatch.js'), 'utf8'), sandbox, { filename: 'js/daily-dispatch.js' });
+const samplePcBox1 = {
+  format: 'pc-box-1',
+  mons: [
+    { id: 382, level: 100, rank: 5, shiny: true, up: { spa: 20 }, h: 'atk', ban: ['body-slam'] },
+    { id: 382, level: 40, rank: 0, shiny: true, up: {}, h: '', ban: [] }, // weaker duplicate must be ignored
+    { id: 64602, level: 100, rank: 5, shiny: true, up: { spa: 15 }, h: 'atk', ban: [] },
+    { id: 644, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 643, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 483, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 74451, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 71811, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 74481, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 383, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 250, level: 100, rank: 5, shiny: false, up: {}, h: '', ban: [] },
+    { id: 716, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 717, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+    { id: 462, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
+  ],
+  shinyDex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 15/146 Kanto = 10%
+};
+const impInfo = sandbox.PCBox.importBoxPayload(samplePcBox1);
+if (impInfo.totalUnique !== 13 || impInfo.withTaste !== 2 || impInfo.withBan !== 1 || impInfo.autoPct[0] !== 10) {
+  throw new Error('pc-box-1 import check failed: ' + JSON.stringify(impInfo));
+}
+const candyRes = sandbox.PCDaily.computeCandyTeam('normal', 721, false, 8);
+if (candyRes.picks.length !== 6 || !candyRes.sim || candyRes.sim.avg < 60) {
+  throw new Error('Candy Factory check failed: picks=' + candyRes.picks.length + ' avg=' + candyRes.sim?.avg);
+}
+const blocRes = sandbox.PCDaily.computeBlocBossTeam(143, 'atk', false, 6);
+if (!blocRes.sim || blocRes.sim.members.length !== 10 || blocRes.sim.avgDmg <= 0) {
+  throw new Error('Bloc Boss check failed: members=' + blocRes.sim?.members?.length + ' dmg=' + blocRes.sim?.avgDmg);
+}
+console.log('Daily dispatch check: pc-box-1 OK | Candy(Normal):', candyRes.picks.map(p => p.unit.entry.name).join('+') + ' (~' + candyRes.sim.avg.toFixed(1) + 'F) | Bloc(卡比兽): ' + blocRes.sim.medStepLabel + ' (' + Math.round(blocRes.sim.avgDmg / 1e4) + '万)');
 
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);

@@ -7,7 +7,7 @@
   <script>
     (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=0.6.292.1">
+  <link rel="stylesheet" href="css/styles.css?v=0.6.32">
 </head>
 <body>
   <header class="topbar">
@@ -42,6 +42,7 @@
         <button type="button" class="nav-tab active" data-tab="tab-scorer">💎 宝石评分器</button>
         <button type="button" class="nav-tab" data-tab="tab-box">💻 宝可梦电脑</button>
         <button type="button" class="nav-tab" data-tab="tab-underground">⛏️ 地下探险</button>
+        <button type="button" class="nav-tab" data-tab="tab-daily">🍬 每日活动</button>
         <button type="button" class="nav-tab" data-tab="tab-legendary">👑 传说/Boss</button>
         <button type="button" class="nav-tab" data-tab="tab-mega">⚡ 超级进化</button>
         <button type="button" class="nav-tab" data-tab="tab-invest">🌟 稀有/罕见</button>
@@ -601,12 +602,137 @@
       </div>
     </section>
 
+    <!-- 4B. 🍬 每日活动智能配队（糖果工厂 6 人联防 + 宝可方块首领 10 人 150 秒竞速） -->
+    <section id="tab-daily" class="tab-panel">
+      <div class="filters-bar" style="margin-bottom:14px;">
+        <div class="pill-group">
+          <button type="button" class="btn compact active" data-daily-sub="candy">🍬 糖果工厂（6人联防配队）</button>
+          <button type="button" class="btn compact" data-daily-sub="bloc">🧊 宝可方块首领（10人150秒竞速）</button>
+        </div>
+      </div>
+
+      <!-- 子视图 1：🍬 糖果工厂 -->
+      <div id="daily-sub-candy">
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🍬 糖果工厂 6 人联防配队器 <span class="version-pill">v0.6.32 完整 18 属性敌池 · 实机 autoSwitch 模拟</span></h1>
+              <p class="hero-desc">彻底解决游戏内置「一键优化」只看前 10 种族值导致全派格斗被「一般+飞行」家门鸟团灭的问题：基于源码全部 18 属性完整敌池自动规划 6 人联防队（每队限 1 超级），计入你电脑的真实等级、异色图鉴、口味方块与禁招配置。</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn compact" id="candy-btn-deep-sim">⚡ 深度模拟 (40轮)</button>
+              <button type="button" class="btn compact" id="candy-btn-clear-excl" hidden>↺ 恢复已排除</button>
+            </div>
+          </div>
+          <div class="callout info" style="margin-top:12px;">
+            <strong>💡 源码核心机制速览</strong>：每日全服轮换 1 种属性（通关卡洛斯后每天 2 次）· 每层对战训练家 6 只随机该属性最终进化非神兽 · 每 5 层领经验糖果并在营地<strong>全队满血恢复</strong>（10/20/30/50/70…层额外送神奇糖果）· 1→56 层 Lv.80→100，60 层起每 5 层升 1 阶（★1–★5），80 层后每层再 <strong>+4% 膨胀</strong>。
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head" style="margin-bottom:10px;">
+            <div>
+              <h2>🎯 选择今日糖果工厂属性</h2>
+              <p class="section-sub">点击今日属性立即根据你的电脑重新规划 6 人联防阵容</p>
+            </div>
+            <div class="pill-group">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;">
+                敌池进度
+                <select id="candy-region-select" style="padding:4px 8px;">
+                  <option value="721" selected>全 1–6 世代（卡洛斯通关）</option>
+                  <option value="649">1–5 世代（合众通关）</option>
+                  <option value="493">1–4 世代（神奥通关）</option>
+                  <option value="386">1–3 世代（丰缘刚解锁）</option>
+                </select>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;" title="游戏源码规则允许同一物种的普通版与异色版同时上场；勾选后硬性限制每物种最多 1 只">
+                <input type="checkbox" id="candy-no-dup"> 严禁同物种同队
+              </label>
+            </div>
+          </div>
+          <div id="candy-type-pills" class="candy-type-pills"></div>
+
+          <div id="candy-empty-notice" class="dispatch-empty-box" hidden>
+            <p>📭 你的宝可梦电脑目前为空！先去「💻 宝可梦电脑」通过书签 10 秒一键导入游戏 Box，或载入主力预设体验。</p>
+            <div class="pill-group" style="justify-content:center;margin-top:10px;">
+              <button type="button" class="btn primary compact" id="candy-btn-open-box">💻 前往导入我的电脑</button>
+              <button type="button" class="btn compact" id="candy-btn-preset">⚡ 载入主力预设体验</button>
+            </div>
+          </div>
+
+          <div id="candy-main-wrap">
+            <div id="candy-pool-traps" class="daily-trap-box"></div>
+            <p id="candy-summary" class="section-sub" style="color:var(--emerald);font-weight:700;margin:10px 0 12px;"></p>
+            <div id="candy-picks-grid" class="daily-picks-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子视图 2：🧊 宝可方块首领 -->
+      <div id="daily-sub-bloc" hidden>
+        <div class="hero-banner">
+          <div class="hero-top">
+            <div>
+              <h1>🧊 宝可方块首领 10 人 150 秒竞速配队器 <span class="version-pill">v0.6.32 16 只首领 · 1:1 实时时间轴引擎</span></h1>
+              <p class="hero-desc">1:1 复刻源码 150 秒实时事件流：队员每 1.1s 普攻、每 12s 放 3 倍大招（<strong>完全不看我方速度</strong>）；首领每 5s（速度口味日 4.17s）轮流放专属 3 招，其中<strong>地震 / 热风 / 巨声 / 喷水为全队 AOE</strong>！系统自动权衡输出与存活秒数，避免脆皮高攻手提前暴毙。</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn compact" id="bloc-btn-deep-sim">⚡ 深度模拟 (30轮)</button>
+              <button type="button" class="btn compact" id="bloc-btn-clear-excl" hidden>↺ 恢复已排除</button>
+            </div>
+          </div>
+          <div class="callout info" style="margin-top:12px;">
+            <strong>💡 源码核心机制速览</strong>：通关合众解锁（卡洛斯后每日 2 次）· 10 人同场输出 150 秒（限 1 只超级）· 周一至五随机 1 种口味（对应属性 +20%），<strong>周末为全口味多阶段奖励（含额外神奇糖果阶段）</strong>· 防御 +20% 日优先特攻手，特防 +20% 日优先物攻手！
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filters-bar" style="margin-bottom:12px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.86rem;font-weight:700;">
+              今日首领
+              <select id="bloc-boss-select" style="padding:5px 10px;min-width:210px;"></select>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+              <input type="checkbox" id="bloc-no-dup"> 严禁同物种同队
+            </label>
+          </div>
+          <div class="pill-group" id="bloc-taste-pills" style="margin-bottom:14px;"></div>
+
+          <div id="bloc-boss-intel" class="bloc-boss-intel"></div>
+
+          <div id="bloc-empty-notice" class="dispatch-empty-box" hidden>
+            <p>📭 你的宝可梦电脑目前为空！先去「💻 宝可梦电脑」通过书签 10 秒一键导入游戏 Box，或载入主力预设体验。</p>
+            <div class="pill-group" style="justify-content:center;margin-top:10px;">
+              <button type="button" class="btn primary compact" id="bloc-btn-open-box">💻 前往导入我的电脑</button>
+              <button type="button" class="btn compact" id="bloc-btn-preset">⚡ 载入主力预设体验</button>
+            </div>
+          </div>
+
+          <div id="bloc-main-wrap">
+            <p id="bloc-summary" class="section-sub" style="color:var(--emerald);font-weight:700;margin:12px 0;"></p>
+            <div id="bloc-picks-grid" class="daily-picks-grid"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📋 全部 16 只宝可方块首领与 AOE 招式速查表</h2>
+              <p class="section-sub">点击任意首领卡片即可直接切换并自动规划你的 10 人最优队伍</p>
+            </div>
+          </div>
+          <div id="bloc-boss-roster" class="bloc-roster-grid"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 5. 挂机刷取攻略 & 升阶吃糖策略 -->
     <section id="tab-farming" class="tab-panel">
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
           <button type="button" class="btn compact active" data-farm-sub="loops">💰 挂机刷取排行（v0.6.2 · 77 循环）</button>
           <button type="button" class="btn compact" data-farm-sub="rankCandy">🍬 升阶吃糖策略（大糖 vs 神奇糖果 · 12/18）</button>
+          <button type="button" class="btn compact" id="farm-btn-jump-candy">🏭 前往糖果工厂 6 人配队 →</button>
         </div>
       </div>
 
@@ -778,7 +904,10 @@
             <h1>🍬 能量方块与口味培养指南 <span class="version-pill" id="taste-ver"></span></h1>
             <p class="hero-desc" id="taste-sub"></p>
           </div>
-          <button type="button" class="btn primary compact" data-lightbox="tastes">🖼️ 查看高清原图</button>
+          <div class="pill-group">
+            <button type="button" class="btn compact" id="taste-btn-jump-bloc">🧊 宝可方块首领 10 人配队 →</button>
+            <button type="button" class="btn primary compact" data-lightbox="tastes">🖼️ 查看高清原图</button>
+          </div>
         </div>
       </div>
 
@@ -826,20 +955,53 @@
             <p class="hero-desc">v0.6.0 已解禁全部传说与超级宝可梦的异色形态！每只宝可梦均可分别录入 1 只普通个体与 1 只异色 ✨ 个体（等阶 ★0–★5 独立养成），异色加成按所属地区异色图鉴完成度实时计算（+0% ~ +20%）。</p>
           </div>
           <div class="pill-group">
-            <button type="button" class="btn primary compact" id="box-btn-jump-dispatch">🤖 前往地下智能派遣</button>
+            <button type="button" class="btn primary compact" id="box-btn-jump-dispatch">🤖 地下智能派遣</button>
+            <button type="button" class="btn primary compact" id="box-btn-jump-daily">🍬 每日活动配队</button>
             <button type="button" class="btn compact" id="box-btn-preset">⚡ 载入主力预设</button>
             <button type="button" class="btn compact" id="box-btn-export">📤 导出存档</button>
-            <button type="button" class="btn compact" id="box-btn-import">📥 导入存档</button>
+            <button type="button" class="btn compact" id="box-btn-import">📥 粘贴导入</button>
             <button type="button" class="btn compact" id="box-btn-clear">🗑️ 清空</button>
           </div>
         </div>
         <div class="pill-group" id="box-stats-pills" style="margin-top:14px;"></div>
         <div class="shinydex-panel">
           <div class="section-head" style="margin-bottom:4px;">
-            <strong style="font-size:0.86rem;">✨ 各地区异色图鉴完成度（v0.6.0 新规则：每满 10% 加成 +2%，最高 +20%）</strong>
+            <strong style="font-size:0.86rem;">✨ 各地区异色图鉴完成度（v0.6.0 新规则：每满 10% 加成 +2%，最高 +20%；通过下方书签导入会自动同步！）</strong>
             <button type="button" class="btn compact" id="box-btn-shinydex-reset">全部重置为 50% (+10%)</button>
           </div>
           <div class="shinydex-grid" id="box-shinydex-grid"></div>
+        </div>
+      </div>
+
+      <!-- 📎 浏览器书签一键导出与覆盖导入引导卡 -->
+      <div class="card bm-import-card">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div>
+            <h2>📎 10 秒一键同步游戏电脑（免手动录入 · 自动保留等级/口味/禁招与 6 地区闪光图鉴）</h2>
+            <p class="section-sub">纯浏览器本地读取游戏存档，不联网不上传隐私；上传 <code>pokecatch-box.json</code> 后将<strong>直接覆盖</strong>当前电脑数据并自动去重保留每形态最强个体。</p>
+          </div>
+        </div>
+        <div class="bm-steps-grid">
+          <div class="bm-step">
+            <div class="bm-step-num">第 1 步 · 安装书签</div>
+            <p class="section-sub" style="margin:4px 0 10px;">按住下面蓝色按钮，直接<strong>拖拽到浏览器书签栏</strong>（若未显示书签栏可按 <code>Ctrl+Shift+B</code>）：</p>
+            <div class="pill-group">
+              <a id="box-bookmarklet-link" class="btn primary compact bm-drag-btn" draggable="true" href="#">📦 导出 PokéCatch Box</a>
+              <button type="button" class="btn compact" id="box-btn-copy-bm">📋 复制书签代码</button>
+            </div>
+          </div>
+          <div class="bm-step">
+            <div class="bm-step-num">第 2 步 · 游戏页导出</div>
+            <p class="section-sub" style="margin:4px 0 0;">切换到正在玩游戏的标签页（<code>pokecatch-online.app</code>），点击书签栏里的<strong>「📦 导出 PokéCatch Box」</strong>，浏览器会自动下载 <code>pokecatch-box.json</code>（含电脑、地下探险中与寄放屋全部个体）。</p>
+          </div>
+          <div class="bm-step">
+            <div class="bm-step-num">第 3 步 · 上传覆盖导入</div>
+            <div id="box-dropzone" class="bm-dropzone" role="button" tabindex="0">
+              <strong>📂 点击选择或拖拽 <code>pokecatch-box.json</code> 到这里</strong>
+              <span>自动覆盖电脑 · 同步 6 地区异色图鉴 · 保留口味方块与禁招</span>
+            </div>
+            <input type="file" id="box-file-input" accept=".json,application/json" hidden>
+          </div>
         </div>
       </div>
 
@@ -1220,11 +1382,12 @@
   <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
   <script src="js/data-dex.js?v=0.6.292"></script>
   <script src="js/data-weights.js?v=0.6.292"></script>
-  <script src="js/data-engine.js?v=0.6.292"></script>
+  <script src="js/data-engine.js?v=0.6.32"></script>
   <script src="js/data-guides.js?v=0.6.292"></script>
   <script src="js/scoring.js?v=0.6.292"></script>
   <script src="js/app.js?v=0.6.292"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
-  <script src="js/box-dispatch.js?v=0.6.292.2"></script>
+  <script src="js/box-dispatch.js?v=0.6.32"></script>
+  <script src="js/daily-dispatch.js?v=0.6.32"></script>
 </body>
 </html>

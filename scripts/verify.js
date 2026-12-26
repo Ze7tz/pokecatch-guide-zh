@@ -66,8 +66,9 @@ for (const t of g.legendaryTiers.tiers) {
     legIds.add(it.id);
   }
 }
-for (const it of [...g.megaTop20.items, ...g.megaTop20.nextUp]) assertDexId(it.id, 'megaTop20');
-for (const it of [...g.arceusGuide.shieldAttackersNonLeg, ...g.arceusGuide.shieldAttackersLeg]) assertDexId(it.id, 'arceusGuide');
+for (const it of [...g.megaTop20.items, ...g.megaTop20.nextUp, ...(g.megaTop20.bestUnderground || []), ...(g.megaTop20.bestElite || [])]) assertDexId(it.id, 'megaTop20');
+for (const t of (g.megaTop20.tiers || [])) for (const it of t.items) assertDexId(it.id, 'megaTop20.tiers');
+for (const it of (g.arceusGuide.shieldBestSix || [])) assertDexId(it.id, 'arceusGuide.shieldBestSix');
 for (const tm of g.arceusGuide.teams) for (const mid of tm.members) assertDexId(mid, 'arceusGuide.teams');
 for (const s of g.investmentTiers.sections) for (const it of s.items) assertDexId(it.id, 'investmentTiers');
 for (const z of g.undergroundGuide.zones) for (const it of [...z.best, ...z.noLeg]) assertDexId(it.id, 'undergroundGuide');

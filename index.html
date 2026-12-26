@@ -152,8 +152,8 @@
     <section id="tab-legendary" class="tab-panel">
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
-          <button type="button" class="btn compact active" data-leg-sub="tiers">👑 传说宝石榜（v0.6.01 · 86 只）</button>
-          <button type="button" class="btn compact" data-leg-sub="arceus">🌟 阿尔宙斯世界 Boss 攻略</button>
+          <button type="button" class="btn compact active" data-leg-sub="tiers">👑 传说满阶榜（v0.6.33）</button>
+          <button type="button" class="btn compact" data-leg-sub="arceus">🌟 阿尔宙斯世界 Boss（v0.6.33）</button>
           <button type="button" class="btn compact" data-leg-sub="zygarde">🧬 基格尔德细胞攻略（v0.6.22）</button>
         </div>
       </div>
@@ -162,8 +162,8 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>👑 传说宝可梦宝石梯队榜（满阶 ★5） <span class="version-pill" id="leg-ver"></span></h1>
-              <p class="hero-desc">优先把哪只传说升满 ★5 · 涵盖精英联盟（LG）、精英传说战（EL）与地下探险（UG）· 卡洛斯 7 新传说已加入</p>
+              <h1>👑 传说宝可梦满阶优先榜（★5 · 满配） <span class="version-pill" id="leg-ver"></span></h1>
+              <p class="hero-desc">Lv.100 · ★5 · 异色 +20% · 最佳口味 · 综合精英 V（Elite V）与地下探险（Underground）排名</p>
             </div>
             <button type="button" class="btn primary compact" data-lightbox="legendary">🖼️ 查看高清原图</button>
           </div>
@@ -186,11 +186,7 @@
               <option value="D">D 档 · 性价比较低</option>
               <option value="F">F 档 · 建议跳过</option>
             </select>
-            <div class="pill-group" style="font-size:0.78rem;color:var(--text-muted);">
-              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#fbbf24;"></span> LG 精英联盟</span>
-              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#c084fc;"></span> EL 精英传说战</span>
-              <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;"></span> UG 地下探险</span>
-            </div>
+            <span class="section-sub" style="margin:0;">同一梯队内从左到右按实力由强到弱排列 · 点击卡片查看详细招式</span>
           </div>
           <div id="leg-tiers-container"></div>
           <div class="footnote" id="leg-footnote"></div>
@@ -201,8 +197,8 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>🌟 阿尔宙斯世界 Boss 新手攻略 <span class="version-pill" id="arc-ver"></span></h1>
-              <p class="hero-desc">护盾伤害机制、捕获阶段避坑要点与 6 套实测高胜率阵容（★0 满级模拟）</p>
+              <h1>🌟 阿尔宙斯世界 Boss 攻略 <span class="version-pill" id="arc-ver"></span></h1>
+              <p class="hero-desc">每周五 18:00（巴黎时间）开启 · 通关神奥联盟解锁 · 首轮破盾最强 6 只 + 3 套满配 100% 胜率极速捕获阵容</p>
             </div>
             <button type="button" class="btn primary compact" data-lightbox="arceus">🖼️ 查看高清原图</button>
           </div>
@@ -210,24 +206,20 @@
         <div class="arceus-steps" id="arc-steps"></div>
         <div class="arceus-split">
           <div class="card" style="margin-bottom:0;">
-            <h2 style="margin:0 0 8px;">⚔️ 第一阶段：击破护盾</h2>
+            <h2 style="margin:0 0 8px;">⚔️ 第一阶段：首轮破盾最强 6 只</h2>
             <p class="section-sub" id="arc-shield-note" style="margin-bottom:12px;"></p>
-            <div id="arc-shield-bars" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
-            <strong style="font-size:0.84rem;">最佳破盾高攻手（非传说 · 基础攻/特攻）</strong>
-            <div class="tc-matches-grid" id="arc-nonleg-atk" style="margin:8px 0 12px;"></div>
-            <strong style="font-size:0.84rem;">最佳破盾高攻手（传说）</strong>
-            <div class="tc-matches-grid" id="arc-leg-atk" style="margin-top:8px;"></div>
+            <div class="arceus-team-members" id="arc-best-six" style="grid-template-columns:repeat(3,1fr);gap:10px;"></div>
           </div>
           <div class="card" style="margin-bottom:0;">
-            <h2 style="margin:0 0 8px;">🎯 第二阶段：捕获阿尔宙斯</h2>
+            <h2 style="margin:0 0 8px;">🎯 第二阶段：捕获核心要点</h2>
             <div id="arc-catch-tips" style="display:flex;flex-direction:column;gap:10px;"></div>
           </div>
         </div>
         <div class="card">
           <div class="section-head">
             <div>
-              <h2>🏆 实测高胜率捕获阵容（Lv.100 · ★0）</h2>
-              <p class="section-sub">点击任意宝可梦查看详细招式与种族值</p>
+              <h2>🏆 满配 100% 胜率极速捕获阵容（Lv.100 · ★5 · 异色 +20% · 攻击口味）</h2>
+              <p class="section-sub">全部阵容均 100% 稳定获胜（1× 原速单胜耗时）· 点击任意宝可梦查看详细招式与种族值</p>
             </div>
           </div>
           <div class="arceus-teams-grid" id="arc-teams"></div>
@@ -275,10 +267,10 @@
     <section id="tab-mega" class="tab-panel">
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
-          <button type="button" class="btn compact active" data-mega-sub="top20">🏆 超级 Top 20（强度榜）</button>
+          <button type="button" class="btn compact active" data-mega-sub="top20">🏆 超级 Top 20（v0.6.33）</button>
           <button type="button" class="btn compact" data-mega-sub="shinyRaids">✨ 异色传说超级团战榜（v0.6.247）</button>
           <button type="button" class="btn compact" data-mega-sub="stones">💎 42 颗超级石指南（v0.6.25）</button>
-          <button type="button" class="btn compact" data-mega-sub="raids">⚔️ 超级团体战机制与概率（v0.6.25）</button>
+          <button type="button" class="btn compact" data-mega-sub="raids">⚔️ 超级团体战指南（v0.6.33）</button>
         </div>
       </div>
 
@@ -286,26 +278,36 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>⚡ 最强超级进化 Top 20（★5 精英传说 + 地下双项榜） <span class="version-pill" id="mega-ver"></span></h1>
-              <p class="hero-desc">在精英传说战（EL）与地下探险（UG）表现最出色的 20 只超级进化宝可梦 · 12 月 13 日剔除精英联盟重算版</p>
+              <h1>⚡ 最强超级进化 Top 20（满配双模式榜） <span class="version-pill" id="mega-ver"></span></h1>
+              <p class="hero-desc">Lv.100 · ★5 · 异色 +20% · 最佳口味 · 涵盖地下探险 Top 5、精英 V Top 5 与双模式综合 S/A/B 档 Top 20</p>
             </div>
             <button type="button" class="btn primary compact" data-lightbox="mega">🖼️ 查看高清原图</button>
           </div>
           <div class="callout" id="mega-summary"></div>
           <div class="changes-grid" id="mega-rules"></div>
         </div>
+
+        <div class="arceus-split">
+          <div class="card" style="margin-bottom:0;border-top:3px solid #f59e0b;">
+            <h2 style="margin:0 0 6px;color:#f59e0b;">⛏️ 地下探险 Top 5</h2>
+            <p class="section-sub" style="margin:0 0 12px;">地下探险不限传说数量，传说超级（★）可与传说主力并肩上阵</p>
+            <div class="invest-grid" id="mega-ug-top5" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;"></div>
+          </div>
+          <div class="card" style="margin-bottom:0;border-top:3px solid #38bdf8;">
+            <h2 style="margin:0 0 6px;color:#38bdf8;">⚔️ 精英 V 战斗 Top 5</h2>
+            <p class="section-sub" style="margin:0 0 12px;">非传说超级不占队伍唯一的传说位，精英 V 实战性价比最高</p>
+            <div class="invest-grid" id="mega-el-top5" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;"></div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="section-head">
             <div>
-              <h2>🏆 超级进化 Top 20 综合排行</h2>
-              <p class="section-sub">卡片标注宝石稀有度与是否占用传说位；非传说超级直接使用对应稀有/罕见宝石升阶 · 点击卡片查看详细招式</p>
-            </div>
-            <div class="pill-group" style="font-size:0.78rem;color:var(--text-muted);">
-              <span><b style="color:#c084fc;">●</b> EL 精英传说战</span>
-              <span><b style="color:#34d399;">●</b> UG 地下探险</span>
+              <h2>🏆 双模式综合 Top 20（地下探险 + 精英 V · S / A / B 档）</h2>
+              <p class="section-sub">每档内从左到右按实力由强到弱排列；卡片标注宝石稀有度与是否占用传说位 · 点击查看详细招式</p>
             </div>
           </div>
-          <div class="invest-grid" id="mega-grid"></div>
+          <div id="mega-tiers-container"></div>
           <div class="mega-next-row" id="mega-next"></div>
           <div class="footnote" id="mega-footnote"></div>
         </div>
@@ -429,18 +431,18 @@
       </div>
     </section>
 
-    <!-- 3. 稀有与罕见非传说投资榜 -->
+    <!-- 3. 稀有与罕见非传说升阶优先榜 -->
     <section id="tab-invest" class="tab-panel">
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <h1>🌟 稀有 &amp; 罕见宝可梦投资梯队榜 <span class="version-pill" id="inv-ver"></span></h1>
-            <p class="hero-desc">全游戏 396 只最终进化稀有/罕见宝可梦在 100 级 ★5 下的综合强度排名 · 点击卡片查看详细招式与能量方块推荐</p>
+            <h1>🌟 稀有 &amp; 罕见宝可梦升阶优先榜 <span class="version-pill" id="inv-ver"></span></h1>
+            <p class="hero-desc">Lv.100 · ★5 · 异色 +20% · 最佳口味 · 精英 V + 地下探险综合 Top 10 罕见 &amp; Top 10 稀有 · 点击卡片查看详细招式与口味推荐</p>
           </div>
           <button type="button" class="btn primary compact" data-lightbox="invest">🖼️ 查看高清原图</button>
         </div>
         <div class="callout" id="inv-summary"></div>
-        <div class="callout info">💡 <strong>v0.6.21–v0.6.23 本体最新稀有度已同步至评分器：</strong>暴鲤龙、胡地、耿鬼、电龙、大钢蛇、黑鲁加、波士可多拉、电击兽/电击魔兽、迷唇姐、巨翅飞鱼已升为「稀有」，勾魂眼/大嘴娃升为「罕见」；且 42 只非传说超级进化现已归入稀有/罕见池！实时对比请前往「💎 宝石评分器」查看。</div>
+        <div class="callout info">💡 <strong>提示：</strong>若想按单一属性查看全部稀有/罕见（含非传说超级）的实机评分与自定义权重对比，请前往「💎 宝石评分器」。</div>
       </div>
       <div id="inv-sections-container"></div>
       <div class="footnote" id="inv-footnote"></div>
@@ -1386,9 +1388,9 @@
   <script src="js/data-dex.js?v=0.6.332"></script>
   <script src="js/data-weights.js?v=0.6.332"></script>
   <script src="js/data-engine.js?v=0.6.332"></script>
-  <script src="js/data-guides.js?v=0.6.292"></script>
+  <script src="js/data-guides.js?v=0.6.332"></script>
   <script src="js/scoring.js?v=0.6.292"></script>
-  <script src="js/app.js?v=0.6.292"></script>
+  <script src="js/app.js?v=0.6.332"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
   <script src="js/box-dispatch.js?v=0.6.32"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>

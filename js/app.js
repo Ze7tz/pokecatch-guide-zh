@@ -909,59 +909,87 @@
       rulesWrap.append(box);
     }
 
-    const grid = $('mega-grid');
-    for (const item of data.items) {
-      const p = pokemonById.get(item.id);
-      if (!p) continue;
-      const box = el('button', '', 'invest-card' + (item.rank <= 3 ? ' top3' : ''));
-      box.type = 'button';
-      box.style.setProperty('--accent', item.rank <= 3 ? '#fbbf24' : 'var(--rarity-mega)');
-      box.onclick = () => openProfile(p.id);
-
-      const tRow = el('div', '', 'types-row');
-      for (const s of p.slots) tRow.append(typeBadge(typeById.get(s), false));
-      const rMeta = RARITIES.get(p.gemRarity);
-      if (rMeta) {
-        const rTag = el('span', rMeta[0], 'rarity-tag');
-        rTag.style.color = rMeta[1];
-        tRow.append(rTag);
+    const renderModeTop5 = (containerId, list, accent) => {
+      const wrap = $(containerId);
+      for (const item of list || []) {
+        const p = pokemonById.get(item.id);
+        if (!p) continue;
+        const box = el('button', '', 'invest-card' + (item.rank <= 3 ? ' top3' : ''));
+        box.type = 'button';
+        box.style.setProperty('--accent', accent);
+        box.onclick = () => openProfile(p.id);
+        const tRow = el('div', '', 'types-row');
+        for (const s of p.slots) tRow.append(typeBadge(typeById.get(s), false));
+        box.append(
+          el('span', '#' + item.rank, 'rank-corner'),
+          createSprite(p.id, 'sm'),
+          el('div', p.name + (item.takesLeg ? ' ★' : ''), 'poke-card-name'),
+          tRow
+        );
+        if (item.takesLeg) {
+          const noteEl = el('div', '★ 传说超级（占传说位）', 'invest-note');
+          noteEl.style.color = 'var(--gold)';
+          noteEl.style.fontWeight = '700';
+          box.append(noteEl);
+        }
+        wrap.append(box);
       }
+    };
+    renderModeTop5('mega-ug-top5', data.bestUnderground, '#f59e0b');
+    renderModeTop5('mega-el-top5', data.bestElite, '#38bdf8');
 
-      const bars = el('div', '', 'mini-bars');
-      [['EL', item.el, 'fill-el'], ['UG', item.ug, 'fill-ug']].forEach(([lbl, pct, cls]) => {
-        const br = el('div', '', 'mini-bar-row');
-        const track = el('div', '', 'mini-track');
-        const fill = el('div', '', 'mini-fill ' + cls);
-        fill.style.width = pct + '%';
-        track.append(fill);
-        br.append(el('span', lbl), track);
-        bars.append(br);
-      });
+    const tiersWrap = $('mega-tiers-container');
+    for (const group of data.tiers || []) {
+      const row = el('div', '', 'tier-row');
+      const left = el('div', '', 'tier-badge-col');
+      left.style.background = group.color;
+      left.append(el('div', group.tier, 'tier-letter'), el('div', group.label, 'tier-sub'));
 
-      const noteEl = el('div', item.note || '可与传说主力并肩上阵', 'invest-note');
-      if (item.takesLeg) {
-        noteEl.style.color = 'var(--rose)';
-        noteEl.style.fontWeight = '700';
+      const grid = el('div', '', 'tier-cards');
+      for (const item of group.items) {
+        const p = pokemonById.get(item.id);
+        if (!p) continue;
+        const card = el('button', '', 'poke-tier-card');
+        card.type = 'button';
+        card.style.position = 'relative';
+        card.onclick = () => openProfile(p.id);
+
+        const tRow = el('div', '', 'types-row');
+        for (const s of p.slots) tRow.append(typeBadge(typeById.get(s), false));
+        const rMeta = RARITIES.get(p.gemRarity);
+        if (rMeta) {
+          const rTag = el('span', rMeta[0], 'rarity-tag');
+          rTag.style.color = rMeta[1];
+          tRow.append(rTag);
+        }
+
+        card.append(
+          el('span', '#' + item.rank, 'rank-corner'),
+          createSprite(p.id),
+          el('div', p.name + (item.takesLeg ? ' ★' : ''), 'poke-card-name'),
+          el('div', p.en, 'poke-card-en'),
+          tRow
+        );
+        if (item.note) {
+          const noteEl = el('div', item.note, 'invest-note');
+          if (item.takesLeg) {
+            noteEl.style.color = 'var(--rose)';
+            noteEl.style.fontWeight = '700';
+          }
+          card.append(noteEl);
+        }
+        grid.append(card);
       }
-
-      box.append(
-        el('span', '#' + item.rank, 'rank-corner'),
-        createSprite(p.id),
-        el('div', p.name, 'poke-card-name'),
-        el('div', p.en, 'poke-card-en'),
-        tRow,
-        bars,
-        noteEl
-      );
-      grid.append(box);
+      row.append(left, grid);
+      tiersWrap.append(row);
     }
 
     const nextRow = $('mega-next');
-    nextRow.append(el('strong', '顺位候补：'));
+    nextRow.append(el('strong', '单模式顶尖（未入综合 Top 20）：'));
     for (const it of data.nextUp) {
       const p = pokemonById.get(it.id);
       if (!p) continue;
-      const b = el('button', `#${it.rank} ${p.name}`, 'btn compact');
+      const b = el('button', `${p.name} · ${it.label || ''}`, 'btn compact');
       b.type = 'button';
       b.onclick = () => openProfile(p.id);
       nextRow.append(b);
@@ -1366,7 +1394,7 @@
   function initArceusSubTab() {
     const data = guides.arceusGuide;
     if (!data) return;
-    $('arc-ver').textContent = data.version;
+    $('arc-ver').textContent = `${data.version} · ${data.date}`;
     $('arc-shield-note').textContent = data.shieldNote;
     $('arc-footnote').textContent = data.footnote;
 
@@ -1379,33 +1407,21 @@
       stepsWrap.append(card);
     }
 
-    const barsWrap = $('arc-shield-bars');
-    for (const b of data.shieldBars) {
-      const row = el('div', '', 'stat-row');
-      row.style.gridTemplateColumns = '96px 46px 1fr';
-      const track = el('div', '', 'stat-track');
-      const fill = el('div', '', 'stat-bar');
-      fill.style.width = b.pct + '%';
-      fill.style.background = '#f59e0b';
-      track.append(fill);
-      row.append(el('span', b.label), el('strong', b.dmg), track);
-      barsWrap.append(row);
+    const sixWrap = $('arc-best-six');
+    for (const it of data.shieldBestSix || []) {
+      const p = pokemonById.get(it.id);
+      if (!p) continue;
+      const btn = el('button', '', 'arceus-member-btn');
+      btn.type = 'button';
+      btn.style.padding = '10px 6px';
+      btn.onclick = () => openProfile(p.id);
+      btn.append(
+        createSprite(p.id, 'sm'),
+        el('span', p.name, 'poke-card-name'),
+        el('span', it.label || `${it.stat}`, 'invest-note')
+      );
+      sixWrap.append(btn);
     }
-
-    const renderAtkList = (containerId, list) => {
-      const wrap = $(containerId);
-      for (const it of list) {
-        const p = pokemonById.get(it.id);
-        if (!p) continue;
-        const btn = el('button', '', 'tc-match-card');
-        btn.type = 'button';
-        btn.onclick = () => openProfile(p.id);
-        btn.append(createSprite(p.id, 'sm'), el('span', `${p.name} (${it.stat})`, 'tc-match-name'));
-        wrap.append(btn);
-      }
-    };
-    renderAtkList('arc-nonleg-atk', data.shieldAttackersNonLeg);
-    renderAtkList('arc-leg-atk', data.shieldAttackersLeg);
 
     const tipsWrap = $('arc-catch-tips');
     for (const tip of data.catchTips) {
@@ -1422,10 +1438,9 @@
       head.style.marginBottom = '0';
       const badges = el('div', '', 'pill-group');
       badges.append(
-        el('span', `胜率 ${tm.winRate}`, 'metric-badge'),
-        el('span', tm.winsPerHr, 'metric-badge'),
-        el('span', `50% 约 ${tm.h50}`, 'metric-badge'),
-        el('span', `90% 约 ${tm.h90}`, 'metric-badge')
+        el('span', `胜率 ${tm.winRate}`, 'metric-badge win-badge'),
+        el('span', tm.secPerWin, 'metric-badge'),
+        el('span', tm.winsPerHr, 'metric-badge')
       );
       head.append(el('strong', tm.title), badges);
 
@@ -1436,7 +1451,8 @@
         const mb = el('button', '', 'arceus-member-btn');
         mb.type = 'button';
         mb.onclick = () => openProfile(p.id);
-        mb.append(createSprite(p.id, 'sm'), el('span', p.name.replace(/（.*）/, '')));
+        const shortName = mid === 64801 ? '美洛耶塔(舞步)' : p.name.replace(/（.*）/, '');
+        mb.append(createSprite(p.id, 'sm'), el('span', shortName));
         mGrid.append(mb);
       }
       card.append(head, mGrid, el('p', tm.desc, 'section-sub'));
@@ -1476,24 +1492,18 @@
         const tRow = el('div', '', 'types-row');
         for (const s of p.slots) tRow.append(typeBadge(typeById.get(s), false));
 
-        const bars = el('div', '', 'mini-bars');
-        [['LG', item.lg, 'fill-lg'], ['EL', item.el, 'fill-el'], ['UG', item.ug, 'fill-ug']].forEach(([lbl, pct, cls]) => {
-          const br = el('div', '', 'mini-bar-row');
-          const track = el('div', '', 'mini-track');
-          const fill = el('div', '', 'mini-fill ' + cls);
-          fill.style.width = pct + '%';
-          track.append(fill);
-          br.append(el('span', lbl), track);
-          bars.append(br);
-        });
-
         card.append(
           createSprite(p.id),
           el('div', p.name, 'poke-card-name'),
-          el('div', p.en, 'poke-card-en'),
-          tRow,
-          bars
+          el('div', p.en, 'poke-card-en')
         );
+        if (item.formNote) {
+          const noteEl = el('div', item.formNote, 'invest-note');
+          noteEl.style.color = 'var(--primary)';
+          noteEl.style.fontWeight = '700';
+          card.append(noteEl);
+        }
+        card.append(tRow);
         grid.append(card);
       }
       row.append(left, grid);
@@ -1519,15 +1529,10 @@
       left.append(h2, el('p', sec.subtitle, 'section-sub'));
       head.append(left);
 
-      const legend = el('div', '', 'pill-group');
-      legend.style.fontSize = '0.76rem';
-      legend.style.color = 'var(--text-muted)';
-      legend.innerHTML = '<span><b style="color:#c084fc">●</b> EL 精英传说</span><span><b style="color:#fbbf24">●</b> LG 精英联盟</span><span><b style="color:#34d399">●</b> UG 地下探险</span>';
-      head.append(legend);
-
       const grid = el('div', '', 'invest-grid');
       for (const item of sec.items) {
         const p = pokemonById.get(item.id);
+        if (!p) continue;
         const box = el('button', '', 'invest-card' + (item.rank <= 3 ? ' top3' : ''));
         box.type = 'button';
         box.style.setProperty('--accent', sec.accent);
@@ -1536,27 +1541,19 @@
         const tRow = el('div', '', 'types-row');
         for (const s of p.slots) tRow.append(typeBadge(typeById.get(s), false));
 
-        const bars = el('div', '', 'mini-bars');
-        [['EL', item.el, 'fill-el'], ['LG', item.lg, 'fill-lg'], ['UG', item.ug, 'fill-ug']].forEach(([lbl, pct, cls]) => {
-          const br = el('div', '', 'mini-bar-row');
-          const track = el('div', '', 'mini-track');
-          const fill = el('div', '', 'mini-fill ' + cls);
-          fill.style.width = pct + '%';
-          track.append(fill);
-          br.append(el('span', lbl), track);
-          bars.append(br);
-        });
-
         box.append(
           el('span', '#' + item.rank, 'rank-corner'),
           createSprite(p.id),
           el('div', p.name, 'poke-card-name'),
-          el('div', p.en, 'poke-card-en'),
-          tRow,
-          bars,
-          el('div', `${item.pts} 分`, 'invest-pts'),
-          el('div', item.note, 'invest-note')
+          el('div', p.en, 'poke-card-en')
         );
+        if (item.formNote) {
+          const noteEl = el('div', item.formNote, 'invest-note');
+          noteEl.style.color = sec.accent;
+          noteEl.style.fontWeight = '700';
+          box.append(noteEl);
+        }
+        box.append(tRow);
         grid.append(box);
       }
       card.append(head, grid);
@@ -2582,14 +2579,14 @@
 
   // ==================== 高清原图灯箱 ====================
   const LIGHTBOX_MAP = {
-    legendary: { title: '传说宝可梦宝石梯队榜（v0.6.01 · 86 只传说）· 高清原图', src: guides.legendaryTiers.image },
-    mega: { title: '最强超级进化 Top 20（Dec 13 · 精英传说 + 地下双项版）· 高清原图', src: guides.megaTop20.image },
+    legendary: { title: '传说宝可梦满阶优先榜（v0.6.33 · 满配精英 V + 地下）· 高清原图', src: guides.legendaryTiers.image },
+    mega: { title: '最强超级进化 Top 20（v0.6.33 · 地下/精英 V 双模式满配版）· 高清原图', src: guides.megaTop20.image },
     shinyLegMega: { title: '异色传说超级团体战梯队榜（v0.6.247 · 27,000 场模拟）· 高清原图', src: guides.shinyLegendaryMegaRaids.image },
     megaStones: { title: '超级石获取完全指南（v0.6.25 · 全 42 种含保底）· 高清原图', src: guides.megaStoneFinder.image },
-    megaRaids: { title: '超级团体战机制与保底概率（v0.6.25）· 高清原图', src: guides.megaRaidsGuide.image },
-    arceus: { title: '阿尔宙斯世界 Boss 新手攻略 · 高清原图', src: guides.arceusGuide.image },
+    megaRaids: { title: '超级团体战机制与天气/保底指南（v0.6.33）· 高清原图', src: guides.megaRaidsGuide.image },
+    arceus: { title: '阿尔宙斯世界 Boss 攻略（v0.6.33 · 满配速刷版）· 高清原图', src: guides.arceusGuide.image },
     zygarde: { title: '基格尔德细胞刷取攻略（v0.6.22）· 高清原图', src: guides.zygardeCellsGuide.image },
-    invest: { title: '稀有 & 罕见投资榜（v0.6.01 · 396 只）· 高清原图', src: guides.investmentTiers.image },
+    invest: { title: '稀有 & 罕见升阶优先榜（v0.6.33 · 满配 Top 10）· 高清原图', src: guides.investmentTiers.image },
     undergroundRank5: { title: '地下探险六区模拟榜（v0.6.251 · Rank 5 含妖精阿尔宙斯与远古区妖精敌池）· 高清原图', src: guides.undergroundGuideRank5.image },
     undergroundOneMap: { title: '地下通道挖矿一图流（3人协同终局 10 队 · v0.6.292 源码复核）· 高清原图', src: guides.undergroundOneMap.image },
     undergroundStartFaq: { title: '地下探险起始层数选择指南（2026-12-16 碎片与晶洞实算）· 高清原图', src: guides.undergroundStartFloorFaq.image },

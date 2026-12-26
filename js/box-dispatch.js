@@ -295,7 +295,20 @@
   function computeShinyDexPctFromIds(shinyIds) {
     const regions = window.PC_ENGINE_DATA?.shinyDexRegions;
     if (!Array.isArray(regions) || regions.length !== 6 || !Array.isArray(shinyIds)) return null;
-    const ownedSet = new Set(shinyIds.map(Number));
+    const ownedSet = new Set();
+    for (const rawId of shinyIds) {
+      const id = Number(rawId);
+      if (!Number.isFinite(id)) continue;
+      ownedSet.add(id);
+      const entry = pokemonById.get(id);
+      if (entry?.baseId && !entry.isMega) {
+        // 异形态（如彩粉蝶花纹、坚盾剑怪刀剑、花蓓蓓花色、雌性火炎狮/超能妙喵、南瓜精尺寸等）归并回基础物种 ID
+        ownedSet.add(entry.baseId);
+      } else if (id >= 20101 && id <= 20127) {
+        // 未知图腾未入库字母形态归并回基础 ID #201
+        ownedSet.add(201);
+      }
+    }
     return regions.map((ids) => {
       if (!ids.length) return 0;
       let got = 0;

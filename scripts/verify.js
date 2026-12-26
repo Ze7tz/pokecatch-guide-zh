@@ -225,10 +225,21 @@ const samplePcBox1 = {
     { id: 717, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
     { id: 462, level: 100, rank: 5, shiny: true, up: {}, h: '', ban: [] },
   ],
-  shinyDex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 15/146 Kanto = 10%
+  shinyDex: [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, // 15/146 Kanto = 10%
+    20101, // Unown alt form -> #201 Johto (1/94 = 1%)
+    650, 651, 652, 653, 654, 66603, 68101, // 5 base + 2 alt forms (Vivillon Fancy/Elegant + Aegislash Blade) = 7/66 Kalos = 10%
+  ],
 };
 const impInfo = sandbox.PCBox.importBoxPayload(samplePcBox1);
-if (impInfo.totalUnique !== 13 || impInfo.withTaste !== 2 || impInfo.withBan !== 1 || impInfo.autoPct[0] !== 10) {
+if (
+  impInfo.totalUnique !== 13 ||
+  impInfo.withTaste !== 2 ||
+  impInfo.withBan !== 1 ||
+  impInfo.autoPct[0] !== 10 ||
+  impInfo.autoPct[1] !== 1 ||
+  impInfo.autoPct[5] !== 10
+) {
   throw new Error('pc-box-1 import check failed: ' + JSON.stringify(impInfo));
 }
 const candyRes = sandbox.PCDaily.computeCandyTeam('normal', 721, false, 8);

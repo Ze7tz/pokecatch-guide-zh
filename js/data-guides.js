@@ -1527,35 +1527,60 @@ window.PC_GUIDES = {
     footnote: 'Rank 0 = 未升阶；Rank V = 最高满阶（★5）。基于 2026-12-18 游戏本体源码实算 · PokéCatch Helper。'
   },
 
-  // 11. 地下通道挖矿一图流（3人协同终局队伍 · underground-onemap-v0629.png · v0.6.292 实机验算）
+  // 11. 地下通道挖矿一图流（v0.6.332 本体引擎 40 轮实测 · 单日 10 队不重复 + 好友借用终局解）
   undergroundOneMap: {
-    version: 'v0.6.292 实机引擎 3 人协同终局队',
-    date: '2026-12-21',
-    author: '社区实机模拟整理 · 本站源码复核',
+    version: 'v0.6.332 本体引擎 40 轮精算 · 终局 10 队（含好友借用）',
+    date: '2026-12-26',
+    author: '本站 v0.6.332 本体引擎 ~10,000 场实测优化',
     image: 'assets/underground-onemap-v0629.png',
-    subtitle: '基于游戏本体 3 人小队 autoSwitch 自动换人机制 + 2× 神奥守卫池的终局 10 队统筹配队（满阶 ★5 · 满闪 +20% · 满口味）',
-    banner: '💡 对战塔中，闪光神兽与普通版不能同时上场；已练满的普通版可先顶替，优先培养还没练过普通版的闪光神兽。右侧为满配主阵容预期层数（实机源码 20 轮蒙特卡洛验算误差在 ±3~6 层内）。',
+    subtitle: '严格遵守单日 10 趟个体不重复 + 好友借用（FriendLend，每队 ≤1 借且不可借传说）· 全员 Lv.100 ★5 闪光 +20% 最佳口味 · 150 层起跳实测',
+    banner: '🏆 v0.6.332 实机 40 轮同种子精算结论：引入全 8 只传说超级进化与好友借用机制后，单日 10 队（2水-2坑-2晶-2火-1古-1暗）总推层从旧一图流 3,565.6 层跃升至 3,615.5 层（+49.9 层，日均至尊晶洞 4.92 颗 +13.6%，达成 destryyy 无限复用理论天花板 3,694.3 层的 97.9%！），彻底淘汰所有无闪光普通版凑数！',
+    benchmarks: [
+      { name: 'destryyy 单图极限（无限复用理论天花板）', borrow: '不可实机实现', totalFl: '3,694.3 F', avgFl: '369.43 F', diff: '100% 上限', shards: '—', supreme: '—' },
+      { name: '社区原版一图流（修正双巨金，含普通焰白/帝牙）', borrow: '0 借用', totalFl: '3,565.6 F', avgFl: '356.56 F', diff: '基准', shards: '1,350', supreme: '4.33 颗' },
+      { name: '全图鉴纯自备 0 借用冠军解（30 全闪 0 重复）', borrow: '0 借用', totalFl: '3,609.1 F', avgFl: '360.91 F', diff: '+43.5 F', shards: '1,377', supreme: '4.67 颗' },
+      { name: '零阿尔宙斯 · 双超级巨金怪解', borrow: '超级巨金怪★ ×1', totalFl: '3,611.2 F', avgFl: '361.12 F', diff: '+45.6 F', shards: '1,377', supreme: '4.90 颗' },
+      { name: '🏆 好友借用极限解（三超级巨金怪体系 · 推荐）', borrow: '超级巨金怪★ ×2', totalFl: '3,615.5 F', avgFl: '361.55 F', diff: '+49.9 F', shards: '1,381', supreme: '4.92 颗', top: true }
+    ],
+    variants: [
+      {
+        title: '🤝 好友借用核心机制 & 为什么只借超级巨金怪★',
+        text: '源码规则：全部 42 只常规超级与非传说均可借出（100% 继承 Lv.100/★5/闪光+20%/口味），每队限借 1 只，传说与 8 只传说超级不可借。即便放开全部常规超级无限跨队借用，全局最优解唯一需要重复借用的就是「超级巨金怪★（1 自备 + 2 借）」；同时水晶/火山的常规超级也可直接借好友白嫖，省下大量稀有宝石！'
+      },
+      {
+        title: '🐲 还没练满「超级烈空坐★」时的过渡方案',
+        text: '水淹 2 可改用「暗黑酋雷姆★(攻) + 莱希拉姆★(特攻) + 超级电龙★(特攻)」，40 轮实测高达 371.4 F（全地下第二水淹队！）；此时坑道 1 改用「代拉基翁★ + 闪电鸟★ + 超级巨金怪★」（358.1 F）或「雷吉奇卡斯★ + 伊裴尔塔尔★ + 超级巨金怪★」（361.8 F）承接，零超级烈空坐也能稳稳 3,595+ 层。'
+      },
+      {
+        title: '🛡️ 0 借用 / 零阿尔宙斯极简路线',
+        text: '若无好友借用：坑道 2 用「超级波士可多拉★」平替（仅 -2.1 层）、远古 1 用「哲尔尼亚斯★ + 基拉祈★ + 超级烈咬陆鲨★」（348.3 F，-4.3 层），总层仍高达 3,609.1 F 且 0 阿尔宙斯依赖！若仅借 1 只超级巨金怪★放坑道 2 则达 3,611.2 F（日均至尊晶洞 4.90 颗）。'
+      },
+      {
+        title: '🌶️ 口味避坑 & 不必硬卡幽暗区',
+        text: '原始固拉多★必须喂红色「攻击」（+Atk/-SpA，比特攻高 3.8 层）；超级烈空坐★特攻（363.4 F）略胜物攻（361.7 F，通用物攻亦可）；幽暗区 98% 翻车源于剧毒/鬼火异常，必须带席多蓝恩★（毒火双免）配原始固拉多★。幽暗抬至 345.4 F 后，留 1 槽卡位跳过幽暗全天仅多 +0.4 层，直接 4 槽全开跑 2-2-2-2-1-1 效率最高！'
+      }
+    ],
     zones: [
       {
         key: 'flooded', name: '水淹区（浸水）', icon: '🌊', color: '#38bdf8', foes: ['water', 'grass', 'electric'],
         teams: [
           {
-            no: '1', fl: 376,
+            no: '1', fl: 377.0, range: '358–401', guardLoss: '1/40',
             members: [
-              { id: 64602, shiny: true },
-              { id: 483, shiny: true, alt: { kind: 'down', id: 483, shiny: false } },
-              { id: 644, shiny: true, alt: { kind: 'down', id: 644, shiny: false } },
+              { id: 64602, shiny: true, taste: 'spa' },
+              { id: 483, shiny: true, taste: 'spa' },
+              { id: 644, shiny: true, taste: 'atk' },
             ],
-            note: '三龙抗水/草/电且互相补盲，本站实机引擎验算中位 375 层，全地下最高推进队之一。'
+            note: '全地下最强单队（40 轮实测 377.0 层，最高突破 401 层）；无需超级进化与借用，三龙互抗水/草/电。'
           },
           {
-            no: '2', fl: 345,
+            no: '2', fl: 362.5, range: '333–385', guardLoss: '1/40',
             members: [
-              { id: 64602, shiny: false },
-              { id: 483, shiny: false, alt: { kind: 'down', id: 445, shiny: true } },
-              { id: 71811, shiny: true },
+              { id: 643, shiny: true, taste: 'spa' },
+              { id: 484, shiny: true, taste: 'spa' },
+              { id: 73841, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 71811, shiny: true, diff: '见过渡说明' } },
             ],
-            note: '利用普通版焰白酋雷姆与帝牙卢卡组建水淹 2 队，不抢 1 队闪光资源。'
+            note: '比旧一图流普通版焰白/帝牙卢卡队（339.6 层）暴涨 +22.9 层！未练满超级烈空坐★前，可用「暗黑酋雷姆★ + 莱希拉姆★ + 超级电龙★」（371.4 F）过渡并相应调整坑道 1。'
           },
         ]
       },
@@ -1563,22 +1588,22 @@ window.PC_GUIDES = {
         key: 'tunnels', name: '坑道区（隧道）', icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'],
         teams: [
           {
-            no: '1', fl: 365,
+            no: '1', fl: 368.1, range: '347–391', guardLoss: '0/40',
             members: [
-              { id: 64601, shiny: true, alt: { kind: 'down', id: 64601, shiny: false } },
-              { id: 462, shiny: true },
-              { id: 74751, shiny: true, alt: { kind: 'up', id: 71501, shiny: true } },
+              { id: 64601, shiny: true, taste: 'atk' },
+              { id: 639, shiny: true, taste: 'atk' },
+              { id: 73761, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 71501, shiny: true, diff: '-4.3层' } },
             ],
-            note: '超级超梦X★ 可上位替代超级艾路雷朵★（实机验算可推至 ~373 层）；自爆磁怪 4 倍抗飞 + 电磁炮控场兜底。'
+            note: '比旧一图流坑道 1（359.2 层）高 +8.9 层，且 40 轮 0 守卫翻车！自备第 1 只超级巨金怪★（也可自备超级超梦 X★ 达 363.8 层）。'
           },
           {
-            no: '2', fl: 362,
+            no: '2', fl: 358.4, range: '327–380', guardLoss: '3/40',
             members: [
-              { id: 486, shiny: true, alt: { kind: 'down', id: 289, shiny: true } },
-              { id: 145, shiny: true, alt: { kind: 'down', id: 145, shiny: false } },
-              { id: 73761, shiny: true, alt: { kind: 'swap', id: 73061, shiny: true, diff: '-2层' } },
+              { id: 486, shiny: true, taste: 'atk' },
+              { id: 145, shiny: true, taste: 'spa' },
+              { id: 73761, shiny: true, taste: 'atk', borrow: true, alt: { kind: 'swap', id: 73061, shiny: true, diff: '-2.1层' } },
             ],
-            note: '不想练两只巨金怪，可平替为超级波士可多拉★（仅少 2 层）。'
+            note: '借好友 #1 满配超级巨金怪★（省去再练一只超级波士可多拉★且多推 +2.1 层）；若 0 借用则平替超级波士可多拉★（356.3 层）。'
           },
         ]
       },
@@ -1586,22 +1611,22 @@ window.PC_GUIDES = {
         key: 'crystal', name: '水晶区（水晶）', icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'],
         teams: [
           {
-            no: '1', fl: 371,
+            no: '1', fl: 371.3, range: '318–395', guardLoss: '1/40',
             members: [
-              { id: 250, shiny: true, alt: { kind: 'down', id: 250, shiny: false } },
-              { id: 643, shiny: true, alt: { kind: 'down', id: 643, shiny: false } },
-              { id: 72481, shiny: true, alt: { kind: 'up', id: 73831, shiny: true } },
+              { id: 74751, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 71501, shiny: true, diff: '-3.7层' } },
+              { id: 250, shiny: true, taste: 'atk' },
+              { id: 48701, shiny: true, taste: 'atk' },
             ],
-            note: '上位替代可选原始固拉多★（实机验算均层 371+）；双火神碾压冰/钢，恶系兜底超能力。'
+            note: '不抢莱希拉姆与原始固拉多即达 371.3 层（几乎追平原始固拉多水晶队 372.5 层），成功解放原始固拉多去补强幽暗区！超级艾路雷朵★亦可直接借好友省养成。'
           },
           {
-            no: '2', fl: 358,
+            no: '2', fl: 362.3, range: '308–383', guardLoss: '0/40',
             members: [
-              { id: 244, shiny: true, alt: { kind: 'down', id: 250, shiny: false } },
-              { id: 487, shiny: true, alt: { kind: 'down', id: 487, shiny: false } },
-              { id: 72141, shiny: true },
+              { id: 72141, shiny: true, taste: 'atk' },
+              { id: 721, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 244, shiny: true, diff: '-1.3层' } },
+              { id: 487, shiny: true, taste: 'atk' },
             ],
-            note: '首位优先级：凤王★ > 炎帝★ > 普通凤王。'
+            note: '新发现：波尔凯尼恩★（火/水抗冰钢且 40 轮 0 守卫翻车）小幅反超炎帝★（361.0 层）；若已满阶炎帝★可直接沿用，差距仅 1.3 层。'
           },
         ]
       },
@@ -1609,31 +1634,22 @@ window.PC_GUIDES = {
         key: 'volcanic', name: '火山区（火山）', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'],
         teams: [
           {
-            no: '1', fl: 365,
+            no: '1', fl: 361.6, range: '324–385', guardLoss: '0/40',
             members: [
-              { id: 382, shiny: true, alt: { kind: 'down', id: 382, shiny: false } },
-              { id: 383, shiny: true, alt: { kind: 'down', id: 383, shiny: false } },
-              { id: 74601, shiny: true },
+              { id: 382, shiny: true, taste: 'spa' },
+              { id: 383, shiny: true, taste: 'atk' },
+              { id: 74601, shiny: true, taste: 'spa' },
             ],
-            note: '经典联防代表：盖欧卡与固拉多吃下火/岩，autoSwitch 专切超级暴雪王★ 4 倍秒杀烈咬陆鲨/土台龟/天蝎王/超甲狂犀守卫（实机验算 367 层，比 3 盖欧卡高 12–23 层）。'
+            note: '经典三神联防常青树（40 轮 0 守卫翻车）：盖欧卡与固拉多扛火岩，autoSwitch 专切超级暴雪王★ 4 倍瞬杀烈咬陆鲨/土台龟/超甲狂犀守卫。'
           },
           {
-            no: '2', fl: 360,
+            no: '2', fl: 356.4, range: '314–378', guardLoss: '2/40',
             members: [
-              { id: 73821, shiny: true },
-              { id: 647, shiny: true, alt: { kind: 'down', id: 484, shiny: false } },
-              { id: 646, shiny: true, alt: { kind: 'down', id: 471, shiny: true } },
+              { id: 73821, shiny: true, taste: 'spa' },
+              { id: 647, shiny: true, taste: 'spa' },
+              { id: 646, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 471, shiny: true, diff: '-0.5层' } },
             ],
-            note: '冰伊布★ 仅少 5 层（实机验算甚至与酋雷姆★持平），强烈建议省下培养酋雷姆★ 的资源！'
-          },
-          {
-            no: '2.5 临时队', fl: 349,
-            members: [
-              { id: 484, shiny: true, alt: { kind: 'down', id: 484, shiny: false } },
-              { id: 74451, shiny: true },
-              { id: 471, shiny: true },
-            ],
-            note: '原始盖欧卡★ 未练满时的过渡队；超级烈咬陆鲨★ 与远古队共用。'
+            note: '极力推荐用「冰伊布★」（40 轮实测 355.9 层，仅差 0.5 层！）平替酋雷姆★，省下整只传说宝石（冰伊布还可直接借好友！）。'
           },
         ]
       },
@@ -1641,13 +1657,13 @@ window.PC_GUIDES = {
         key: 'ancient', name: '远古区（远古）', icon: '🏛️', color: '#facc15', foes: ['dragon', 'fighting', 'fairy'],
         teams: [
           {
-            no: '1', fl: 341,
+            no: '1', fl: 352.6, range: '305–382', guardLoss: '3/40',
             members: [
-              { id: 716, shiny: true },
-              { id: 385, shiny: true },
-              { id: 74451, shiny: true, alt: { kind: 'swap', id: 70801, shiny: true, diff: '-3层' } },
+              { id: 49317, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 716, shiny: true, diff: '零阿队 -4.3层' } },
+              { id: 249, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 385, shiny: true, diff: '配哲尔尼亚斯' } },
+              { id: 73761, shiny: true, taste: 'atk', borrow: true, alt: { kind: 'swap', id: 74451, shiny: true, diff: '0借用 -4.3层' } },
             ],
-            note: '超级烈咬陆鲨★ 在火山 2.5 队时可平替为超级呆壳兽★；基拉祈（钢/超）负责兜底妖精与格斗，比双纯妖精高 15+ 层。'
+            note: '借好友 #2 满配超级巨金怪★，相比「哲尔尼亚斯★ + 基拉祈★ + 超级烈咬陆鲨★」（348.3 层，守卫翻车 9/40）净增 +4.3 层且守卫翻车骤降至 3/40；不想练妖精阿尔宙斯与洛奇亚直接用后者零阿尔宙斯队即可。'
           },
         ]
       },
@@ -1655,17 +1671,17 @@ window.PC_GUIDES = {
         key: 'shadowy', name: '幽暗区（暗影）', icon: '🌑', color: '#a78bfa', foes: ['ghost', 'dark', 'poison'],
         teams: [
           {
-            no: '1', fl: 338,
+            no: '1', fl: 345.4, range: '302–374', guardLoss: '0/40',
             members: [
-              { id: 485, shiny: true, alt: { kind: 'down', id: 485, shiny: false } },
-              { id: 73761, shiny: true, alt: { kind: 'swap', id: 376, shiny: true, diff: '-6层' } },
-              { id: 248, shiny: true, alt: { kind: 'swap', id: 717, shiny: true, diff: '-2层' } },
+              { id: 485, shiny: true, taste: 'spa' },
+              { id: 73831, shiny: true, taste: 'atk' },
+              { id: 717, shiny: true, taste: 'spa' },
             ],
-            note: '两种平替方案分别计算任选其一：已有两只巨金怪可换巨金怪★，不想练两只班基拉斯可换伊裴尔塔尔★（本站实机验算伊裴尔塔尔★表现极佳，可达 348+ 层）。'
+            note: '全 10 队最关键的短板补强：把原始固拉多★调来搭档毒火双免的席多蓝恩★与抗鬼恶的伊裴尔塔尔★，相比旧一图流幽暗队（335.8 层）暴涨 +9.6 层且 40 轮 0 守卫翻车！'
           },
         ]
       },
     ],
-    footnote: '图例：★ 闪光 · ↑ 上位替代 · ↓ 下位替代 · ⇄ 平替及层差。上方智能派遣引擎现已升级为同款 v0.6.292 实机 autoSwitch 联防模型，可根据你的电脑练度实时推算最优组合。'
+    footnote: '模拟方法：直接拉起 PokéCatch v0.6.332 官方源码 Underground.simulate() + lootSum()，经 402 组初筛（4,824 场）+ 115 组高潜力阵容 40 轮完全相同独立新种子复验（4,600+ 场）。口味统一为单攻满配（红·攻 = +20% Atk / -20% SpA，蓝·特攻 = +20% SpA / -20% Atk），均从 150 层起跳。右上角「查看原版一图流」保留社区早期原图对照。'
   }
 };

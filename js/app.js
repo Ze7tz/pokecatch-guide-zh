@@ -1611,6 +1611,43 @@
     $('onemap-banner').textContent = data.banner;
     $('onemap-footnote').textContent = data.footnote;
 
+    const benchTable = $('onemap-benchmarks-table');
+    if (benchTable && data.benchmarks) {
+      benchTable.innerHTML = `
+        <thead>
+          <tr>
+            <th>方案对比（40 轮同种子 · 150 层起跳）</th>
+            <th>借用需求</th>
+            <th>单日总层数</th>
+            <th>场均层数</th>
+            <th>相对旧一图流</th>
+            <th>日均直接碎片</th>
+            <th>日均至尊晶洞</th>
+          </tr>
+        </thead>
+        <tbody>${data.benchmarks.map((b) => `
+          <tr${b.top ? ' class="win-row"' : ''}>
+            <td><strong>${b.name}</strong></td>
+            <td>${b.borrow}</td>
+            <td class="${b.top ? 'win-val' : ''}"><strong>${b.totalFl}</strong></td>
+            <td>${b.avgFl}</td>
+            <td class="${b.top ? 'win-val' : ''}">${b.diff}</td>
+            <td>${b.shards}</td>
+            <td class="${b.top ? 'win-val' : ''}">${b.supreme}</td>
+          </tr>`).join('')}
+        </tbody>`;
+    }
+
+    const varWrap = $('onemap-variants');
+    if (varWrap) {
+      varWrap.replaceChildren();
+      for (const v of data.variants || []) {
+        const box = el('div', '', 'change-item');
+        box.append(el('strong', v.title), el('span', v.text));
+        varWrap.append(box);
+      }
+    }
+
     const wrap = $('onemap-zones-container');
     wrap.replaceChildren();
     const zoneIndexMap = { volcanic: 0, flooded: 1, shadowy: 2, crystal: 3, tunnels: 4, ancient: 5 };
@@ -1634,9 +1671,12 @@
       for (const tm of z.teams) {
         const row = el('div', '', 'onemap-team-card');
         const top = el('div', '', 'onemap-team-top');
+        const metaParts = [`预期 ${tm.fl} 层`];
+        if (tm.range) metaParts.push(`区间 ${tm.range}`);
+        if (tm.guardLoss) metaParts.push(`守卫败 ${tm.guardLoss}`);
         top.append(
           el('span', `推荐队伍 ${tm.no}`, 'onemap-team-no'),
-          el('span', `预期 ${tm.fl} 层`, 'onemap-team-fl')
+          el('span', metaParts.join(' · '), 'onemap-team-fl')
         );
 
         const memGrid = el('div', '', 'onemap-members-grid');
@@ -1652,8 +1692,18 @@
             (() => {
               const info = el('div', '', 'onemap-member-info');
               const nm = el('strong', `${p.name}${m.shiny ? ' ✨' : ''}`);
-              const tag = el('span', m.shiny ? '★ 闪光满阶' : '普通满阶', 'dp-tag ' + (m.shiny ? 'dp-shiny' : ''));
-              info.append(nm, tag);
+              const tagRow = el('div', '', 'pill-group');
+              tagRow.style.gap = '4px';
+              tagRow.append(el('span', m.shiny ? '★ 闪光★5' : '普通★5', 'dp-tag ' + (m.shiny ? 'dp-shiny' : '')));
+              if (m.taste) {
+                const tTag = el('span', m.taste === 'atk' ? '红·攻' : '蓝·特攻', 'dp-tag');
+                tTag.style.color = m.taste === 'atk' ? 'var(--rose)' : 'var(--primary)';
+                tagRow.append(tTag);
+              }
+              if (m.borrow) {
+                tagRow.append(el('span', '🤝 借好友', 'dp-tag dp-mega'));
+              }
+              info.append(nm, tagRow);
               return info;
             })()
           );
@@ -2588,7 +2638,7 @@
     zygarde: { title: '基格尔德细胞刷取攻略（v0.6.22）· 高清原图', src: guides.zygardeCellsGuide.image },
     invest: { title: '稀有 & 罕见升阶优先榜（v0.6.33 · 满配 Top 10）· 高清原图', src: guides.investmentTiers.image },
     undergroundRank5: { title: '地下探险六区模拟榜（v0.6.251 · Rank 5 含妖精阿尔宙斯与远古区妖精敌池）· 高清原图', src: guides.undergroundGuideRank5.image },
-    undergroundOneMap: { title: '地下通道挖矿一图流（3人协同终局 10 队 · v0.6.292 源码复核）· 高清原图', src: guides.undergroundOneMap.image },
+    undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.332 实机 10 队最优解）', src: guides.undergroundOneMap.image },
     undergroundStartFaq: { title: '地下探险起始层数选择指南（2026-12-16 碎片与晶洞实算）· 高清原图', src: guides.undergroundStartFloorFaq.image },
     underground: { title: '地下探险六区模拟榜（v0.5.19 · Rank 0 历史榜）· 高清原图', src: guides.undergroundGuide.image },
     farming: { title: '自动重放挂机刷取攻略（v0.6.2 · 77 循环）· 高清原图', src: guides.farmingGuide.image },

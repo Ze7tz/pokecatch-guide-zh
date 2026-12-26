@@ -453,7 +453,7 @@
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
           <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 协同派遣 &amp; Rank 5 满阶榜</button>
-          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（终局 10 队）</button>
+          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（v0.6.332 终局 10 队）</button>
           <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（12/16 FAQ）</button>
           <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19）</button>
         </div>
@@ -463,12 +463,24 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>🗺️ 地下通道挖矿一图流（3 人协同终局队） <span class="version-pill" id="onemap-ver"></span></h1>
+              <h1>🗺️ 地下通道终局 10 队不重复最优解（含好友借用） <span class="version-pill" id="onemap-ver"></span></h1>
               <p class="hero-desc" id="onemap-sub"></p>
             </div>
-            <button type="button" class="btn primary compact" data-lightbox="undergroundOneMap">🖼️ 查看高清原图</button>
+            <button type="button" class="btn primary compact" data-lightbox="undergroundOneMap">🖼️ 查看社区原版一图流</button>
           </div>
           <div class="callout info" id="onemap-banner"></div>
+          <div class="changes-grid" id="onemap-variants" style="margin-top:12px;"></div>
+        </div>
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📊 v0.6.332 本体引擎 40 轮同种子精测总对比</h2>
+              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由游戏本体 Underground.simulate() 直出（150 层起跳，含精确碎片与至尊晶洞产出）</p>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table" id="onemap-benchmarks-table"></table>
+          </div>
         </div>
         <div id="onemap-zones-container"></div>
         <div class="footnote" id="onemap-footnote"></div>
@@ -1388,9 +1400,9 @@
   <script src="js/data-dex.js?v=0.6.332"></script>
   <script src="js/data-weights.js?v=0.6.332"></script>
   <script src="js/data-engine.js?v=0.6.332"></script>
-  <script src="js/data-guides.js?v=0.6.332"></script>
+  <script src="js/data-guides.js?v=0.6.332c"></script>
   <script src="js/scoring.js?v=0.6.292"></script>
-  <script src="js/app.js?v=0.6.332"></script>
+  <script src="js/app.js?v=0.6.332c"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
   <script src="js/box-dispatch.js?v=0.6.32"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>

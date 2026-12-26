@@ -16,7 +16,7 @@
         <div class="brand-logo" aria-hidden="true">💎</div>
         <div>
           PokéCatch 简体中文攻略站
-          <span class="brand-sub">v0.6.292 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
+          <span class="brand-sub">v0.6.332 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -62,8 +62,8 @@
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.292 实机引擎算法 v2 · 880 形态 · 动态闪光</span></h1>
-            <p class="hero-desc">基于开源 v0.6.292 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 6 大区真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，彻底告别纸上谈兵。</p>
+            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.332 实机引擎算法 v2 · 880 形态 · 动态闪光</span></h1>
+            <p class="hero-desc">基于开源 v0.6.332 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 6 大区真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，已同步超级大嘴娃/恰雷姆与卡洛斯传说专属招式平衡调整。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact" id="btn-export-custom">📤 导出自定义</button>
@@ -616,7 +616,7 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>🍬 糖果工厂 6 人联防配队器 <span class="version-pill">v0.6.32 完整 18 属性敌池 · 实机 autoSwitch 模拟</span></h1>
+              <h1>🍬 糖果工厂 6 人联防配队器 <span class="version-pill">v0.6.332 完整 18 属性敌池 · 实机 autoSwitch 模拟</span></h1>
               <p class="hero-desc">彻底解决游戏内置「一键优化」只看前 10 种族值导致全派格斗被「一般+飞行」家门鸟团灭的问题：基于源码全部 18 属性完整敌池自动规划 6 人联防队（每队限 1 超级），计入你电脑的真实等级、异色图鉴、口味方块与禁招配置。</p>
             </div>
             <div class="pill-group">
@@ -676,7 +676,7 @@
         <div class="hero-banner">
           <div class="hero-top">
             <div>
-              <h1>🧊 宝可方块首领 10 人 150 秒竞速配队器 <span class="version-pill">v0.6.32 16 只首领 · 1:1 实时时间轴引擎</span></h1>
+              <h1>🧊 宝可方块首领 10 人 150 秒竞速配队器 <span class="version-pill">v0.6.332 16 只首领 · 1:1 实时时间轴引擎</span></h1>
               <p class="hero-desc">1:1 复刻源码 150 秒实时事件流：队员每 1.1s 普攻、每 12s 放 3 倍大招（<strong>完全不看我方速度</strong>）；首领每 5s（速度口味日 4.17s）轮流放专属 3 招，其中<strong>地震 / 热风 / 巨声 / 喷水为全队 AOE</strong>！系统自动权衡输出与存活秒数，避免脆皮高攻手提前暴毙。</p>
             </div>
             <div class="pill-group">
@@ -1251,7 +1251,7 @@
 
   <footer>
     <div class="container">
-      PokéCatch 简体中文全攻略整合站 · v0.6.292 在线 / 离线自包含版 · 实机引擎评分与联防派遣 v2 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.292 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
+      PokéCatch 简体中文全攻略整合站 · v0.6.332 在线 / 离线自包含版 · 实机引擎评分、地下联防 &amp; 每日活动配队 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.332 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
     </div>
   </footer>
 
@@ -1383,9 +1383,9 @@
   <div id="toast" class="toast" hidden role="status"></div>
 
   <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
-  <script src="js/data-dex.js?v=0.6.292"></script>
-  <script src="js/data-weights.js?v=0.6.292"></script>
-  <script src="js/data-engine.js?v=0.6.32"></script>
+  <script src="js/data-dex.js?v=0.6.332"></script>
+  <script src="js/data-weights.js?v=0.6.332"></script>
+  <script src="js/data-engine.js?v=0.6.332"></script>
   <script src="js/data-guides.js?v=0.6.292"></script>
   <script src="js/scoring.js?v=0.6.292"></script>
   <script src="js/app.js?v=0.6.292"></script>

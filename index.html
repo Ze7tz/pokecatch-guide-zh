@@ -7,7 +7,7 @@
   <script>
     (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=0.6.32">
+  <link rel="stylesheet" href="css/styles.css?v=0.6.342">
 </head>
 <body>
   <header class="topbar">
@@ -40,6 +40,7 @@
       </div>
       <nav class="main-nav" id="main-nav" aria-label="攻略导航">
         <button type="button" class="nav-tab active" data-tab="tab-scorer">💎 宝石评分器</button>
+        <button type="button" class="nav-tab" data-tab="tab-story">🧭 地区开荒</button>
         <button type="button" class="nav-tab" data-tab="tab-box">💻 宝可梦电脑</button>
         <button type="button" class="nav-tab" data-tab="tab-underground">⛏️ 地下探险</button>
         <button type="button" class="nav-tab" data-tab="tab-daily">🍬 每日活动</button>
@@ -145,6 +146,121 @@
           </div>
         </div>
         <div id="zone-alloc-grid" class="zone-alloc-grid"></div>
+      </div>
+    </section>
+
+    <!-- 1B. 🧭 地区开荒指南（全 6 地区 · 102 章节 · 按自选御三家与化石渐进配队） -->
+    <section id="tab-story" class="tab-panel">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <h1>🧭 地区开荒与渐进配队助手 <span class="version-pill">1–6 世代全 6 地区 · 102 章节 · 自由选初始伙伴</span></h1>
+            <p class="hero-desc">专为刚入坑或只看过动漫的玩家打造：<strong>放心选择你最喜欢的初始御三家</strong>（绝不强推所谓“最优御三家”），系统会根据你的御三家推荐最互补的化石宝可梦，并按每章实际能抓到的宝可梦平滑优化 6 人队伍；所有较稀有/高成本成员都会醒目标注并附带亲民下位替代！</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn compact active" data-story-view="chapter">🎯 按章节推进</button>
+            <button type="button" class="btn compact" data-story-view="roadmap">📋 全地区换队总览</button>
+          </div>
+        </div>
+
+        <div class="story-region-bar" id="story-region-pills" aria-label="选择开荒地区"></div>
+        <div class="callout info" id="story-region-intro" style="margin-top:12px;"></div>
+      </div>
+
+      <!-- 伙伴配置：1. 自由选御三家（零偏置） + 2. 按御三家推荐化石（可自由切换） -->
+      <div class="card">
+        <div class="story-setup-grid">
+          <div class="story-setup-col">
+            <div class="story-setup-head">
+              <strong>🌱 1. 选择你喜欢的初始御三家</strong>
+              <span class="section-sub" style="margin:2px 0 0;">三只都能顺利通关，选你看着最顺眼、最喜欢的那只就好！</span>
+            </div>
+            <div class="story-starter-grid" id="story-starter-grid"></div>
+
+            <div id="story-kalos2-wrap" class="story-kalos2-wrap" hidden>
+              <div class="story-setup-head" style="margin-top:12px;">
+                <strong>⚡ 第 2 章额外福利：密阿雷市关都御三家（同样自由选！）</strong>
+                <span class="section-sub" style="margin:2px 0 0;">博士会白送一只关都御三家和它的超级进化石，点击选你拿的那只：</span>
+              </div>
+              <div class="story-starter-grid" id="story-kalos2-grid"></div>
+            </div>
+          </div>
+
+          <div class="story-setup-col" id="story-fossil-panel"></div>
+        </div>
+
+        <div class="story-mode-bar">
+          <label class="story-budget-toggle" title="开启后自动跳过低遇敌率稀有宠和 50 万高价进化道具，全部采用高遇敌率、零门槛或免费赠送的亲民阵容">
+            <input type="checkbox" id="story-budget-only">
+            <span>🌿 <strong>仅看亲民易抓阵容</strong>（自动跳过低概率稀有宠与 50 万高价进化，不肝也能稳过！）</span>
+          </label>
+          <span class="section-sub" style="margin:0;">提示：点击任意宝可梦头像或名字均可查看招式与种族值</span>
+        </div>
+      </div>
+
+      <!-- 视图 A：按章节推进视图 -->
+      <div id="story-chapter-view">
+        <div class="card">
+          <div class="section-head" style="margin-bottom:10px;">
+            <div>
+              <h2>📍 选择你当前推进到的章节</h2>
+              <p class="section-sub">带绿点（<span style="color:var(--emerald);font-weight:700;">●</span>）表示该章有新伙伴入队或平滑升级，其余章节直接沿用现有阵容升级推进即可</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn compact" id="story-prev-ch">‹ 上一章</button>
+              <button type="button" class="btn primary compact" id="story-next-ch">下一章 ›</button>
+            </div>
+          </div>
+          <div class="story-chapter-bar" id="story-chapter-bar"></div>
+        </div>
+
+        <div class="card" id="story-chapter-intel"></div>
+
+        <div class="card">
+          <div class="section-head" style="margin-bottom:8px;">
+            <div>
+              <h2>⚔️ 本章推荐推进队伍（围绕你的伙伴平滑优化）</h2>
+              <p class="section-sub">已按本章等级上限自动显示实际进化阶段；标有 <strong style="color:var(--gold);">⚠️ 稀有/难获取</strong> 的成员下方均附带亲民下位替代</p>
+            </div>
+          </div>
+          <div class="callout" id="story-change-summary" hidden style="margin-bottom:14px;"></div>
+          <div class="story-team-grid" id="story-team-grid"></div>
+        </div>
+
+        <div class="card" id="story-wild-card" hidden>
+          <div class="section-head">
+            <div>
+              <h2>🌿 本章沿途值得顺路抓的新宝可梦</h2>
+              <p class="section-sub">路过这些道路时遇到可顺手收服补图鉴或当替补；绿色标签为高遇敌率好抓款，紫色/黄色为稀有潜力股</p>
+            </div>
+          </div>
+          <div class="story-wild-grid" id="story-wild-grid"></div>
+        </div>
+      </div>
+
+      <!-- 视图 B：全地区换队路线总览 -->
+      <div id="story-roadmap-view" hidden>
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>📋 本地区全程开荒路线总览（第 1 章 → 冠军）</h2>
+              <p class="section-sub">一眼看完从开局到打穿联盟的每一次入队与换代节点；点击任意章节可跳回该章查看详细抓捕路线与馆主弱点</p>
+            </div>
+          </div>
+          <div class="story-roadmap-list" id="story-roadmap-list"></div>
+        </div>
+      </div>
+
+      <!-- 新手必读小贴士 -->
+      <div class="card">
+        <details class="accordion">
+          <summary>📘 刚入坑 / 只看过动漫的新手必读：5 条不卡关小贴士</summary>
+          <p><strong>1. 善用「等级上限（Level Cap）」：</strong>打赢当前章节的道馆馆主前，宝可梦最高只能升到本章上限。在 PokéCatch 里道馆馆主血量与伤害都有额外加成，<strong>千万别靠 1 只御三家硬莽</strong>，把 4–6 只主力练到接近上限再挑战会轻松非常多！</p>
+          <p><strong>2. 务必开启「自动替换（Auto-Switch）」：</strong>游戏战斗设置里有一个「自动替换」开关，开启后遇到属性不利的对手会自动切出克制它的队友上场联防，是打赢道馆和四天王最关键的开关！</p>
+          <p><strong>3. 进入新地区会暂时寄存旧队伍：</strong>从第 2 地区（城都）开始，每次跨入新地区都会暂时把旧地区的宝可梦和背包存起来，用新地区伙伴重新开荒；等你打赢该地区联盟冠军后，所有旧地区宝可梦和资金都会全部恢复互通！</p>
+          <p><strong>4. 进化道具价格提醒：</strong>普通属性进化石（火/水/雷/叶/月/光/暗等）商店卖 <strong>10 万金币</strong>，且平时刷路也有概率免费捡到；而<strong>连接绳、安抚之铃、金属膜</strong>等特殊道具商店高达 <strong>50 万金币</strong>（部分在城都主线会白送）。开荒期金币紧张时，放心用页面提供的「亲民下位替代」或打开「🌿 仅看亲民易抓阵容」！</p>
+          <p><strong>5. 遇到 1%–3% 极稀有宠不要硬肝：</strong>比如圆陆鲨（1.6%）、拉鲁拉丝（1.3%）、迷你龙（1.1%）等确实很强，但开荒期没必要卡在一张图刷几小时——先拿亲民下位替代一路推完拿高额金币和奖励，通关后再回来轻松补齐图鉴更舒服！</p>
+        </details>
       </div>
     </section>
 
@@ -1401,10 +1517,12 @@
   <script src="js/data-weights.js?v=0.6.332"></script>
   <script src="js/data-engine.js?v=0.6.332"></script>
   <script src="js/data-guides.js?v=0.6.332e"></script>
+  <script src="js/data-story.js?v=0.6.342"></script>
   <script src="js/scoring.js?v=0.6.292"></script>
   <script src="js/app.js?v=0.6.332c"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
   <script src="js/box-dispatch.js?v=0.6.332"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>
+  <script src="js/story-guide.js?v=0.6.342b"></script>
 </body>
 </html>

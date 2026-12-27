@@ -11,7 +11,7 @@
 
 ```text
 pokecatch-guide-zh/
-├── index.html                   # 主入口：12 个顶部页签 + 宝可梦深度档案弹窗 + 高清灯箱 + 导入导出弹窗
+├── index.html                   # 主入口：14 个顶部页签 + 宝可梦深度档案弹窗 + 高清灯箱 + 导入导出弹窗
 ├── HANDOFF.md                   # 本交接与维护手册
 ├── README.md                    # GitHub 首页说明 + 朋友服务器 Nginx/cron 自动同步镜像教程
 ├── .nojekyll                    # 跳过 GitHub Pages Jekyll 构建
@@ -24,11 +24,13 @@ pokecatch-guide-zh/
 │   ├── data-weights.js          # window.PC_WEIGHT_DATA (18×18 属性克制表 + 880 形态 Lv.100 招式配置)
 │   ├── data-engine.js           # window.PC_ENGINE_DATA (v0.6.32 真实敌池：64 Boss / 332 对战塔 / 6 区野怪+守卫 / 18 属性糖果工厂池 / 16 只宝可方块首领与 AOE / 6 地区闪光图鉴池 / single & TEAM_APART)
 │   ├── data-guides.js           # window.PC_GUIDES (全部 16 份攻略长图的结构化简中数据，含地下通道挖矿一图流)
+│   ├── data-story.js            # window.PC_STORY_DATA (v0.6.342 源码提取：全 6 地区 102 章节开荒数据、御三家×化石推荐、野生遇敌率、赠宠/定点/进化链)
 │   ├── scoring.js               # window.PCScoring (v2 实机引擎评分：线性 HP + 64 Boss Hs() + 332 对战塔战损 + 地下全能/联防双评估)
 │   ├── app.js                   # window.PCApp (主渲染、评分器、全图鉴、所有攻略页签、深度档案弹窗、灯箱、主题切换、自定义精灵图源 ?sprites=)
 │   ├── type-tools.js            # window.PCTypeTools (🛡️ 属性攻防覆盖表 + 🎯 打击面计算器，1–6 世代无特性规则)
 │   ├── box-dispatch.js          # window.PCBox (💻 宝可梦电脑 + 📎 书签一键导出/覆盖导入 pc-box-1 + 🤖 地下平滑瓶颈联防与 2-for-2 派遣)
-│   └── daily-dispatch.js        # window.PCDaily (🍬 每日活动智能配队：糖果工厂 6 人全池联防 + 宝可方块首领 10 人 150 秒实时竞速)
+│   ├── daily-dispatch.js        # window.PCDaily (🍬 每日活动智能配队：糖果工厂 6 人全池联防 + 宝可方块首领 10 人 150 秒实时竞速)
+│   └── story-guide.js           # window.PCStory (🧭 地区开荒渐进配队助手：自由选御三家零偏置 + 按御三家推荐化石 + 稀有预警与亲民下位替代 + 一键纯亲民模式)
 ├── scripts/
 │   └── verify.js                # 离线全量自动化校验脚本（执行 `node scripts/verify.js`）
 └── assets/                      # 16 张当前在用高清攻略原图（0 冗余文件）
@@ -51,7 +53,7 @@ pokecatch-guide-zh/
 2. **全站简体中文 & 5 套主题色全兼容**：
    - 新增样式必须使用 `css/styles.css` 中定义的 CSS 变量（`--bg-*` / `--text-*` / `--border` / `--rarity-*` 等），严禁写死暗色或亮色背景文字色。
 3. **不破坏用户浏览器本地存档**：
-   - `localStorage` 键名：`pokecatch-zh-theme`、`pokecatch-zh-offline-v1`（自定义梯队与权重）、`pokecatch-zh-box-v2`（电脑独立个体 `{ [id]: { n?:{rank}, s?:{rank} } }`）、`pokecatch-zh-box-meta-v1`（个体真实等级/口味方块/禁招元数据）、`pokecatch-zh-bays-v1`、`pokecatch-zh-daily-v1`（糖果工厂与宝可方块首领状态）、`pokecatch-zh-shinydex-v1`，以及可选精灵图源覆盖键 `pokecatch-zh-sprite-base`（通过 URL `?sprites=...` 设置、`?sprites=reset` 清除）。
+   - `localStorage` 键名：`pokecatch-zh-theme`、`pokecatch-zh-offline-v1`（自定义梯队与权重）、`pokecatch-zh-box-v2`（电脑独立个体 `{ [id]: { n?:{rank}, s?:{rank} } }`）、`pokecatch-zh-box-meta-v1`（个体真实等级/口味方块/禁招元数据）、`pokecatch-zh-bays-v1`、`pokecatch-zh-daily-v1`（糖果工厂与宝可方块首领状态）、`pokecatch-zh-story-v1`（🧭 地区开荒地区/御三家/化石/章节/亲民模式状态）、`pokecatch-zh-shinydex-v1`，以及可选精灵图源覆盖键 `pokecatch-zh-sprite-base`（通过 URL `?sprites=...` 设置、`?sprites=reset` 清除）。
 4. **保持工作区整洁**：
    - 每次更新完成后，清理根目录散落的临时源码/日志/原始截图，并删除 `assets/` 中已被新版本替代且不再被引用的过期旧图（`scripts/verify.js` 会强校验 `0 orphan assets`）。
 

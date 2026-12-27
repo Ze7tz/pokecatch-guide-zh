@@ -16,8 +16,8 @@ for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 }
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 
-// Check every $('id') in app.js, type-tools.js, box-dispatch.js, and daily-dispatch.js exists in index.html
-for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/daily-dispatch.js']) {
+// Check every $('id') in app.js, type-tools.js, box-dispatch.js, daily-dispatch.js, and story-guide.js exists in index.html
+for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/daily-dispatch.js', 'js/story-guide.js']) {
   const srcCode = fs.readFileSync(path.join(root, fname), 'utf8');
   const missingIds = [...new Set([...srcCode.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]))].filter(id => !htmlIds.has(id));
   if (missingIds.length) throw new Error('Missing DOM IDs referenced in ' + fname + ': ' + missingIds.join(', '));
@@ -27,7 +27,7 @@ for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/
 // 2. Execute all JS data & scoring scripts in a clean sandbox
 const sandbox = { window: {}, console };
 sandbox.window = sandbox;
-for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-engine.js', 'js/data-guides.js', 'js/scoring.js']) {
+for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-engine.js', 'js/data-guides.js', 'js/data-story.js', 'js/scoring.js']) {
   vm.runInNewContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox, { filename: f });
 }
 
@@ -131,11 +131,15 @@ const mkStubEl = () => {
   const node = {
     style: { setProperty() {} },
     dataset: {},
-    classList: { toggle() {} },
+    classList: { toggle() {}, add() {}, remove() {} },
     options: [],
     add(opt) { this.options.push(opt); },
     append() {},
+    appendChild(c) { return c; },
     replaceChildren() {},
+    addEventListener() {},
+    querySelector() { return mkStubEl(); },
+    querySelectorAll() { return []; },
     scrollIntoView() {},
     showModal() {},
     close() {},
@@ -184,7 +188,15 @@ sandbox.PCApp = {
   pokemonById: pokeMap,
   weightData: sandbox.PC_WEIGHT_DATA,
   guides: sandbox.PC_GUIDES,
-  createSprite: () => mkStubEl(),
+  createSprite: (id, size = '') => {
+    if (typeof id !== 'number' || !pokeMap.has(id)) {
+      throw new Error('createSprite expects valid numeric Pokémon ID, got: ' + String(id));
+    }
+    if (size && !['xs', 'sm', 'lg'].includes(size)) {
+      throw new Error('createSprite expects size class ""|"xs"|"sm"|"lg", got: ' + String(size));
+    }
+    return mkStubEl();
+  },
   openProfile() {},
   switchTab() {},
   showToast() {},
@@ -251,6 +263,60 @@ if (!blocRes.sim || blocRes.sim.members.length !== 10 || blocRes.sim.avgDmg <= 0
   throw new Error('Bloc Boss check failed: members=' + blocRes.sim?.members?.length + ' dmg=' + blocRes.sim?.avgDmg);
 }
 console.log('Daily dispatch check: pc-box-1 OK | Candy(Normal):', candyRes.picks.map(p => p.unit.entry.name).join('+') + ' (~' + candyRes.sim.avg.toFixed(1) + 'F) | Bloc(卡比兽): ' + blocRes.sim.medStepLabel + ' (' + Math.round(blocRes.sim.avgDmg / 1e4) + '万)');
+
+// 7. Regression check: 🧭 Region Progression (data-story.js + story-guide.js)
+const sd = sandbox.PC_STORY_DATA;
+if (!sd || !sd.regions) throw new Error('PC_STORY_DATA missing');
+for (const [rk, reg] of Object.entries(sd.regions)) {
+  for (const s of reg.starters) { assertDexId(s.baseId, `story.${rk}.starter`); assertDexId(s.finalId, `story.${rk}.starter`); }
+  if (reg.secondStarters) for (const s of reg.secondStarters.choices) { assertDexId(s.baseId, `story.${rk}.starter2`); assertDexId(s.finalId, `story.${rk}.starter2`); }
+  if (reg.fossilChoice) for (const o of reg.fossilChoice.options) { assertDexId(o.baseId, `story.${rk}.fossil`); assertDexId(o.finalId, `story.${rk}.fossil`); }
+  for (const p of reg.pool) {
+    assertDexId(p.finalId, `story.${rk}.pool`);
+    for (const sid of p.subs || []) assertDexId(sid, `story.${rk}.sub`);
+  }
+  for (const ch of reg.chapters) {
+    for (const [bid] of ch.boss?.team || []) assertDexId(bid, `story.${rk}.ch${ch.ch}.boss`);
+    for (const w of ch.wildHighlights || []) { assertDexId(w.catchId, `story.${rk}.wild`); assertDexId(w.finalId, `story.${rk}.wild`); }
+  }
+}
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/story-guide.js'), 'utf8'), sandbox, { filename: 'js/story-guide.js' });
+let storyChecked = 0;
+for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
+  const reg = sd.regions[rk];
+  for (const st of reg.starters) {
+    const recF = sandbox.PCStory.getRecommendedFossil(rk, st.baseId);
+    if (reg.fossilChoice && (!recF || !reg.fossilChoice.options.some(o => o.key === recF.key))) {
+      throw new Error(`Invalid fossil recommendation for ${rk} starter ${st.baseId}`);
+    }
+    for (const budget of [false, true]) {
+      const tl = sandbox.PCStory.buildProgressionTimeline(rk, st.baseId, recF?.key || null, 4, budget);
+      if (tl.length !== reg.chapters.length) throw new Error(`Story timeline length mismatch in ${rk}`);
+      const lastLeague = tl.filter(x => x.ch.league).pop() || tl[tl.length - 1];
+      if (!lastLeague.team.some(m => m.finalId === st.finalId)) {
+        throw new Error(`Starter ${st.finalId} dropped from ${rk} team!`);
+      }
+      if (reg.fossilChoice) {
+        const fOpt = reg.fossilChoice.options.find(o => o.key === recF.key);
+        if (!lastLeague.team.some(m => m.finalId === fOpt.finalId)) {
+          throw new Error(`Fossil ${fOpt.finalId} missing from ${rk} league team!`);
+        }
+      }
+      for (const it of tl) {
+        for (const m of it.team) {
+          if (budget && !m.locked && m.acq?.isRare) {
+            throw new Error(`Budget mode leaked rare mon #${m.finalId} in ${rk} Ch${it.ch.ch}`);
+          }
+          if (!budget && !m.locked && m.acq?.isRare && m.subs.length === 0) {
+            throw new Error(`Rare mon #${m.finalId} in ${rk} Ch${it.ch.ch} has no budget substitute`);
+          }
+        }
+      }
+      storyChecked++;
+    }
+  }
+}
+console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 modes =', storyChecked, 'progression paths verified (0 rare leaks, 0 missing substitutes)');
 
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);

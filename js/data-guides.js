@@ -1368,76 +1368,76 @@ window.PC_GUIDES = {
     ]
   },
 
-  // 3B. 地下探险起始层数选择指南 (underground-starting-floor-faq.png · 2026-12-16)
+  // 3B. 地下探险起始层数选择指南（已同步 v0.6.35 新凿岩速度：基础 30s / 25–150 层提速 / 250 层起 5s）
   undergroundStartFloorFaq: {
-    version: '2026-12-16 代码实算（含战利品 ×1.2 & 至尊晶洞）',
-    date: '2026-12-16',
-    author: 'PokéCatch Helper',
+    version: 'v0.6.35 新凿岩速度实算（基础 30s · 250 层起 5s）',
+    date: '2026-12-27',
+    author: '本站基于 v0.6.35 本体源码实测重算',
     image: 'assets/underground-starting-floor-faq.png',
-    subtitle: '按你的队伍平均止步层数，对照不同起始层的「单趟总碎片价值」「耗时」与「每小时效率」——每只宝可梦每天仅能下洞 1 次，核心看单趟总收益！',
-    legend: '金框 = 该行单趟总收益最高（相差 2% 以内）；⭐ 最佳选择 = 保持最高总收益前提下耗时最短的出发层；配色由绿（最高收益）渐变至红（低 30% 以上）。',
+    subtitle: '已按 v0.6.35 最新岩石挖掘耗时（1 层 30s / 25 层 28s / 50 层 25s / 75 层 22s / 100 层 18s / 150 层 10s，且 250 层起每块仅 5s）重新实测全表耗时与每小时效率——每只宝可梦每天仅能下洞 1 次，核心仍看单趟总收益！',
+    legend: '金框 = 该行单趟总收益最高（相差 2% 以内）；⭐ 最佳选择 = 保持最高总收益前提下耗时最短的出发层；配色由绿（最高收益）渐变至红（低 30% 以上）。v0.6.35 凿岩全面提速，全表耗时较旧版缩短约 16%–38%！',
     starts: [
-      { floor: 1,   label: '第 1 层出发',   bonus: '加成 ×1' },
-      { floor: 50,  label: '第 50 层出发',  bonus: '加成 ×1.05' },
-      { floor: 75,  label: '第 75 层出发',  bonus: '加成 ×1.1' },
-      { floor: 100, label: '第 100 层出发', bonus: '加成 ×1.15' },
-      { floor: 150, label: '第 150 层出发', bonus: '加成 ×1.3' }
+      { floor: 1,   label: '第 1 层出发',   bonus: '加成 ×1 · 30s/岩' },
+      { floor: 50,  label: '第 50 层出发',  bonus: '加成 ×1.05 · 25s/岩' },
+      { floor: 75,  label: '第 75 层出发',  bonus: '加成 ×1.1 · 22s/岩' },
+      { floor: 100, label: '第 100 层出发', bonus: '加成 ×1.15 · 18s/岩' },
+      { floor: 150, label: '第 150 层出发', bonus: '加成 ×1.3 · 10s/岩' }
     ],
     rows: [
       {
         falls: 200, color: '#7dd3fc',
         cells: [
-          { loot: '1,750', time: '3h 23m', perHr: '520/h',   gold: true,  best: false, tone: 'good' },
-          { loot: '1,720', time: '2h 13m', perHr: '780/h',   gold: true,  best: true,  tone: 'good' },
-          { loot: '1,670', time: '1h 44m', perHr: '960/h',   gold: false, best: false, tone: 'ok' },
-          { loot: '1,590', time: '1h 18m', perHr: '1,230/h', gold: false, best: false, tone: 'mid' },
-          { loot: '1,190', time: '29 min', perHr: '2,440/h', gold: false, best: false, tone: 'bad' }
+          { loot: '1,750', time: '2h 17m', perHr: '770/h',   gold: true,  best: false, tone: 'good' },
+          { loot: '1,720', time: '1h 32m', perHr: '1,120/h', gold: true,  best: true,  tone: 'good' },
+          { loot: '1,670', time: '1h 12m', perHr: '1,390/h', gold: false, best: false, tone: 'ok' },
+          { loot: '1,590', time: '52 min', perHr: '1,830/h', gold: false, best: false, tone: 'mid' },
+          { loot: '1,190', time: '20 min', perHr: '3,570/h', gold: false, best: false, tone: 'bad' }
         ],
-        verdict: '1 层与 50 层单趟收益最高（差距 2% 内）；选 50 层最快（2h 13m）。150 层虽仅 29 分钟但总收益少 31%。'
+        verdict: '1 层与 50 层单趟收益最高（差距 2% 内）；选 50 层最快仅 1h 32m（较旧版快 41 分钟）。150 层虽仅 20 分钟但总收益少 31%。'
       },
       {
         falls: 250, color: '#60a5fa',
         cells: [
-          { loot: '2,720', time: '4h 13m', perHr: '640/h',   gold: true,  best: false, tone: 'good' },
-          { loot: '2,740', time: '2h 56m', perHr: '940/h',   gold: true,  best: false, tone: 'good' },
-          { loot: '2,730', time: '2h 22m', perHr: '1,150/h', gold: true,  best: false, tone: 'good' },
-          { loot: '2,710', time: '1h 52m', perHr: '1,440/h', gold: true,  best: true,  tone: 'good' },
-          { loot: '2,450', time: '54 min', perHr: '2,710/h', gold: false, best: false, tone: 'mid' }
+          { loot: '2,720', time: '2h 55m', perHr: '930/h',   gold: true,  best: false, tone: 'good' },
+          { loot: '2,740', time: '2h 06m', perHr: '1,300/h', gold: true,  best: false, tone: 'good' },
+          { loot: '2,730', time: '1h 43m', perHr: '1,590/h', gold: true,  best: false, tone: 'good' },
+          { loot: '2,710', time: '1h 20m', perHr: '2,030/h', gold: true,  best: true,  tone: 'good' },
+          { loot: '2,450', time: '42 min', perHr: '3,500/h', gold: false, best: false, tone: 'mid' }
         ],
-        verdict: '1 至 100 层单趟总收益几乎持平（2% 内）；选 100 层最短仅 1h 52m。150 层耗时 54 分钟但总收益少 10%。'
+        verdict: '1 至 100 层单趟总收益几乎持平（2% 内）；选 100 层最短仅 1h 20m（较旧版快 32 分钟）。150 层耗时 42 分钟但总收益少 10%。'
       },
       {
         falls: 300, color: '#818cf8',
         cells: [
-          { loot: '3,690', time: '5h 10m', perHr: '710/h',   gold: false, best: false, tone: 'ok' },
-          { loot: '3,760', time: '3h 43m', perHr: '1,010/h', gold: true,  best: false, tone: 'good' },
-          { loot: '3,800', time: '3h 06m', perHr: '1,220/h', gold: true,  best: false, tone: 'good' },
-          { loot: '3,820', time: '2h 32m', perHr: '1,500/h', gold: true,  best: true,  tone: 'good' },
-          { loot: '3,700', time: '1h 22m', perHr: '2,700/h', gold: false, best: false, tone: 'ok' }
+          { loot: '3,690', time: '3h 19m', perHr: '1,110/h', gold: false, best: false, tone: 'ok' },
+          { loot: '3,760', time: '2h 30m', perHr: '1,500/h', gold: true,  best: false, tone: 'good' },
+          { loot: '3,800', time: '2h 07m', perHr: '1,800/h', gold: true,  best: false, tone: 'good' },
+          { loot: '3,820', time: '1h 44m', perHr: '2,200/h', gold: true,  best: true,  tone: 'good' },
+          { loot: '3,700', time: '1h 06m', perHr: '3,360/h', gold: false, best: false, tone: 'ok' }
         ],
-        verdict: '50 / 75 / 100 层收益最高（2% 内）；100 层最短且收益最高（2h 32m）。150 层仅少 3% 但只需 1h 22m。'
+        verdict: '50 / 75 / 100 层收益最高（2% 内）；100 层最短且收益最高仅 1h 44m（较旧版快 48 分钟，250 层起每岩 5s 红利开始显现）。150 层仅少 3% 但只需 1h 06m。'
       },
       {
         falls: 350, color: '#a78bfa',
         cells: [
-          { loot: '4,660', time: '6h 17m', perHr: '740/h',   gold: false, best: false, tone: 'ok' },
-          { loot: '4,770', time: '4h 42m', perHr: '1,010/h', gold: false, best: false, tone: 'ok' },
-          { loot: '4,860', time: '4h 01m', perHr: '1,210/h', gold: false, best: false, tone: 'ok' },
-          { loot: '4,930', time: '3h 23m', perHr: '1,460/h', gold: true,  best: false, tone: 'good' },
-          { loot: '4,960', time: '2h 02m', perHr: '2,450/h', gold: true,  best: true,  tone: 'good' }
+          { loot: '4,660', time: '3h 55m', perHr: '1,190/h', gold: false, best: false, tone: 'ok' },
+          { loot: '4,770', time: '3h 05m', perHr: '1,550/h', gold: false, best: false, tone: 'ok' },
+          { loot: '4,860', time: '2h 43m', perHr: '1,790/h', gold: false, best: false, tone: 'ok' },
+          { loot: '4,930', time: '2h 20m', perHr: '2,110/h', gold: true,  best: false, tone: 'good' },
+          { loot: '4,960', time: '1h 42m', perHr: '2,920/h', gold: true,  best: true,  tone: 'good' }
         ],
-        verdict: '直接 150 层出发：单趟总收益最高且耗时最短（2h 02m）！'
+        verdict: '直接 150 层出发：单趟总收益最高且耗时仅 1h 42m（每小时 2,920 碎片）！配合 2 槽卡位跑满 10 趟仅需半天。'
       },
       {
         falls: 400, color: '#c084fc',
         cells: [
-          { loot: '5,620', time: '7h 33m', perHr: '740/h',   gold: false, best: false, tone: 'ok' },
-          { loot: '5,790', time: '5h 51m', perHr: '990/h',   gold: false, best: false, tone: 'ok' },
-          { loot: '5,920', time: '5h 05m', perHr: '1,170/h', gold: false, best: false, tone: 'ok' },
-          { loot: '6,040', time: '4h 24m', perHr: '1,380/h', gold: false, best: false, tone: 'ok' },
-          { loot: '6,220', time: '2h 50m', perHr: '2,190/h', gold: true,  best: true,  tone: 'good' }
+          { loot: '5,620', time: '4h 51m', perHr: '1,160/h', gold: false, best: false, tone: 'ok' },
+          { loot: '5,790', time: '4h 04m', perHr: '1,420/h', gold: false, best: false, tone: 'ok' },
+          { loot: '5,920', time: '3h 40m', perHr: '1,610/h', gold: false, best: false, tone: 'ok' },
+          { loot: '6,040', time: '3h 18m', perHr: '1,830/h', gold: false, best: false, tone: 'ok' },
+          { loot: '6,220', time: '2h 38m', perHr: '2,360/h', gold: true,  best: true,  tone: 'good' }
         ],
-        verdict: '直接 150 层出发：单趟总收益断层领先且耗时最短（2h 50m）！'
+        verdict: '直接 150 层出发：单趟总收益断层领先且耗时缩短至 2h 38m（繁茂满配队实测可稳定冲击 390–412 层）！'
       }
     ],
     geodesCols: ['止步 ~200 · 50 层开', '止步 ~250 · 100 层开', '止步 ~300 · 100 层开', '止步 ~350 · 150 层开', '止步 ~400 · 150 层开'],
@@ -1446,8 +1446,8 @@ window.PC_GUIDES = {
       { name: '👑 传说晶洞（Legendary Geodes）',  vals: ['1.1', '2.1', '2.9', '3.8', '4.8'] },
       { name: '💎 至尊晶洞（Supreme Geodes）',    vals: ['0.04', '0.15', '0.25', '0.40', '0.52'] }
     ],
-    method: '计算规则：战利品取 12/16 游戏本体精确掉率期望（含战利品 ×1.2 与至尊晶洞），并经 750 场代码实跑校验。耗时综合了各出发层的凿岩等待时间与每层战斗场数（单场战斗时长基于 120 场 Rank III/IV/V 实测）。单趟收益统一折算为地下碎片（Shards）：1 颗晶洞 = 对应宝石价格的一半（至尊晶洞 = 2,500 碎片）、1 颗神奇糖果 = 20 碎片、₱5,000 = 1 碎片。350/400 层耗时为外推估算（目前实测队伍最高止步约 320 层）。',
-    footnote: '提示：战斗速度较慢的队伍单趟耗时会略长于表内估算值。基于 2026-12-16 游戏本体代码实算 · PokéCatch Helper。'
+    method: '计算规则：基于 v0.6.35 官方源码精确掉率期望（含战利品 ×1.2、各出发层加成与至尊晶洞，注：25 层出发无加成故严格弱于 1 层收益与 50 层速度）+ 200 场实机引擎耗时校验。v0.6.35 岩石耗时参数：WALL_MS = 30s（原 45s）、WALL_FROM = {25:28s, 50:25s, 75:22s, 100:18s, 150:10s}、WALL_DEEP = 250 层起 5s/岩（阵亡减员会触发 1.2×/1.8× 凿岩减速）。单趟收益统一折算为地下碎片（Shards）：1 颗晶洞 = 对应宝石价格的一半（至尊晶洞 = 2,500 碎片）、1 颗神奇糖果 = 20 碎片、₱5,000 = 1 碎片。',
+    footnote: '提示：右上角原图保留 12/16 旧速度版本作历史对照，本页表格数值已全面更新为 v0.6.35 实机新速度；战斗偏慢或过早减员的队伍耗时会略长于表内数值。'
   },
 
   // 9. 基格尔德细胞刷取攻略 (zygarde-cells-guide.png · v0.6.22)
@@ -1527,129 +1527,93 @@ window.PC_GUIDES = {
     footnote: 'Rank 0 = 未升阶；Rank V = 最高满阶（★5）。基于 2026-12-18 游戏本体源码实算 · PokéCatch Helper。'
   },
 
-  // 11. 地下通道挖矿一图流（v0.6.332 本体引擎 40 轮实测 · 单日 10 队不重复 + 好友借用终局解）
+  // 11. 地下通道挖矿一图流（v0.6.35 本体引擎 40 轮实测 · 12 主题终局 10 队不重复 + 好友借用最优解）
   undergroundOneMap: {
-    version: 'v0.6.332 本体引擎 40 轮精算 · 终局 10 队（含好友借用）',
-    date: '2026-12-26',
-    author: '本站 v0.6.332 本体引擎 ~10,000 场实测优化',
+    version: 'v0.6.35 本体引擎 40 轮精算 · 12 主题终局 10 队（含好友借用）',
+    date: '2026-12-27',
+    author: '本站 v0.6.35 本体引擎 ~40,000 场实测优化',
     image: 'assets/underground-onemap-v0629.png',
-    subtitle: '严格遵守单日 10 趟个体不重复 + 好友借用（FriendLend，每队 ≤1 借且不可借传说）· 全员 Lv.100 ★5 闪光 +20% 最佳口味 · 150 层起跳实测',
-    banner: '🏆 v0.6.332 实机 40 轮同种子精算结论：仅用已实装的原始盖欧卡★与原始固拉多★（无需尚未登场的超级烈空坐★）+ 好友借用机制，单日 10 队（2水-2坑-2晶-2火-1古-1暗）总推层从旧一图流 3,565.6 层跃升至 ~3,616.3 层（+50.7 层，日均至尊晶洞 ~4.92 颗 +13.6%，达成 destryyy 无限复用理论天花板 3,694.3 层的 97.9%！），彻底淘汰所有无闪光普通版凑数！',
+    subtitle: '严格遵守单日 10 趟个体不重复 + 好友借用（FriendLend，每队 ≤1 借且不可借传说，满友好度享 +15% 碎片/糖果/金币）· 全员 Lv.100 ★5 闪光 +20% 最佳口味 · 150 层起跳实测',
+    banner: '🏆 v0.6.35 12 主题实机 40 轮同种子精算结论：因岩石提速（150 层 10s / 250 层起 5s，单趟仅 ~2.1 小时），实战留 2 槽卡住最弱的「幽暗 + 骸骨」、其余 2 槽循环前 10 大主题（完美契合新版「每主题一键复用队伍」！）仅用已实装的原始盖欧卡★与原始固拉多★ + 借 2 只超级巨金怪★，10 队均值总层从 v0.6.332 旧 6 主题解 3,580.0 F 跃升至 3,645.5 F（+65.5 层，达成前 10 主题无限复用天花板 3,676.0 F 的 99.2%！），2 槽卡位实战加权日均期望更高达 3,655.3 F（+75.3 层）；若 8 支含常规超级队全借满级好友，日均直接碎片可从 1,398 暴涨至 1,565（+167 碎片/日）！',
     benchmarks: [
-      { name: 'destryyy 单图极限（无限复用理论天花板）', borrow: '不可实机实现', totalFl: '3,694.3 F', avgFl: '369.43 F', diff: '100% 上限', shards: '—', supreme: '—' },
-      { name: '社区原版一图流（修正双巨金，含普通焰白/帝牙）', borrow: '0 借用', totalFl: '3,565.6 F', avgFl: '356.56 F', diff: '基准', shards: '1,350', supreme: '4.33 颗' },
-      { name: '全图鉴纯自备 0 借用冠军解（30 全闪 0 重复）', borrow: '0 借用', totalFl: '3,609.9 F', avgFl: '360.99 F', diff: '+44.3 F', shards: '1,377', supreme: '4.67 颗' },
-      { name: '零阿尔宙斯 · 双超级巨金怪解', borrow: '超级巨金怪★ ×1', totalFl: '3,612.0 F', avgFl: '361.20 F', diff: '+46.4 F', shards: '1,377', supreme: '4.90 颗' },
-      { name: '🏆 当前版本极限解（三超级巨金怪 · 0 未实装 Mega）', borrow: '超级巨金怪★ ×2', totalFl: '3,616.3 F', avgFl: '361.63 F', diff: '+50.7 F', shards: '1,381', supreme: '4.92 颗', top: true }
+      { name: 'Top 10 主题单图理论天花板（无限复用）', borrow: '不可实机实现', totalFl: '3,676.0 F', avgFl: '367.60 F', diff: '100% 上限', shards: '1,418', supreme: '4.65 颗' },
+      { name: 'v0.6.332 旧 6 主题终局解（2水-2坑-2晶-2火-1古-1暗）', borrow: '超级巨金怪★ ×2', totalFl: '3,580.0 F', avgFl: '358.00 F', diff: '基准', shards: '1,344', supreme: '4.58 颗' },
+      { name: 'v0.6.35 零阿尔宙斯 · 三超级巨金怪解', borrow: '超级巨金怪★ ×2', totalFl: '3,611.3 F', avgFl: '361.13 F', diff: '+31.3 F', shards: '1,376', supreme: '5.35 颗' },
+      { name: 'v0.6.35 全图鉴纯自备 0 借用冠军解（30 全闪 0 重复）', borrow: '0 借用', totalFl: '3,636.4 F', avgFl: '363.64 F', diff: '+56.4 F', shards: '1,391', supreme: '4.50 颗' },
+      { name: '🏆 v0.6.35 终局 10 主题最优解（三超级巨金怪 · 0 未实装 Mega）', borrow: '超级巨金怪★ ×2', totalFl: '3,645.5 F', avgFl: '364.55 F', diff: '+65.5 F', shards: '1,398（满借 1,565）', supreme: '4.53 颗', top: true }
     ],
     variants: [
       {
-        title: '🤝 好友借用核心机制 & 为什么只借超级巨金怪★',
-        text: '源码规则：全部 42 只常规超级与非传说均可借出（100% 继承 Lv.100/★5/闪光+20%/口味），每队限借 1 只，传说与 8 只传说超级不可借。即便放开全部常规超级无限跨队借用，全局最优解唯一需要重复借用的就是「超级巨金怪★（1 自备 + 2 借）」；水淹 2 的超级电龙★与水晶/火山的常规超级也可直接借好友白嫖，省下大量稀有宝石！'
+        title: '🎯 12 主题「卡 2 槽弃幽暗+骸骨」新范式 & 繁茂二刷替补',
+        text: '50,000 天实机槽位马尔可夫模拟证实：v0.6.35 单趟 150→365F 仅需 ~2.1 小时，将最弱的「幽暗（与繁茂/坑道抢核心）」与「骸骨（单区天花板垫底）」留在 2 个槽位永不出发，用另外 2 槽交替跑满 10 趟仅需 ~11 小时/日，且前 10 大主题日均各出 ~1 趟（繁茂 1.17 趟最高，实战加权日均达 3,655.3 F！），完美对接新版「每主题一键复用队伍」。若繁茂当日刷出第 2 趟（33% 概率），用当日未出场的「坑道队」（363.3 F）、「工业队」（356.8 F）或「水晶队」（356.4 F）顶上即可；全开 4 槽赶时间碰到幽暗/骸骨时，单区参考顶配为席多蓝恩+焰白酋雷姆+超级巨金怪（367.1 F）/ 雷吉奇卡斯+焰白酋雷姆+原始固拉多（351.6 F）。'
       },
       {
-        title: '🐲 现版本直接落地（无需未登场的超级烈空坐★）',
-        text: '因超级烈空坐★尚未开放团战，主方案直接采用「水淹 2：莱希拉姆★ + 暗黑酋雷姆★ + 超级电龙★（371.4 F）」+「坑道 1：帕路奇亚★ + 代拉基翁★ + 超级巨金怪★（~360.0 F）」的无冲突对调组合——水淹 2 暴涨 +8.9 层而坑道 1 仅降 8.1 层，总层反而微升 +0.8 层且全员已实装！待未来超级烈空坐★实装后，可将帕路奇亚★与暗黑酋雷姆★互换回原位（总层持平 3,615.5 F）。'
+        title: '🤝 好友借用双收益：仅必借 2 只巨金 + 满友好 +15% 碎片',
+        text: '10 队共 22 只不重复传说/幻之/原始回归 + 8 只常规超级，全局唯一需要跨队借用的仍是「超级巨金怪★（坑道自备 1 + 远古/工业各借 1）」。此外繁茂/水淹/火山/水晶/陨石（及坑道自备位）的 6 只常规超级均属于非传说，可直接借满级好友白嫖养成并触发 FriendLend 满友好度「+15% 碎片/糖果/金币」加成（晶洞不变），8 队全借可让日均直接碎片从 1,398 飙升至 1,565（净增 +167 碎片/日）！'
       },
       {
-        title: '🛡️ 0 借用 / 零阿尔宙斯极简路线',
-        text: '若无好友借用：坑道 2 用「超级波士可多拉★」平替（仅 -2.1 层）、远古 1 用「哲尔尼亚斯★ + 基拉祈★ + 超级烈咬陆鲨★」（348.3 F，-4.3 层），总层仍高达 3,609.1 F 且 0 阿尔宙斯依赖！若仅借 1 只超级巨金怪★放坑道 2 则达 3,611.2 F（日均至尊晶洞 4.90 颗）。'
+        title: '🛡️ 0 借用极简切换（3,636.4 F）& 零阿尔宙斯路线（3,611.3 F）',
+        text: '若完全 0 借用：仅需 4 处常规超级无损微调——繁茂改「超级巨钳螳螂★」（389.7 F，-2.2 层）腾出波士可多拉给坑道（367.1 F，-4.6 层），陨石改「超级暴鲤龙★」（351.8 F，-1.6 层）腾出烈咬陆鲨给工业（357.9 F，-0.8 层），其余 6 队原封不动即可达 3,636.4 F（仍比旧版高 +56.4 层！）。若无妖精阿尔宙斯：远古可改用「哲尔尼亚斯★ + 伊裴尔塔尔★ + 超级巨金怪★」（355.5 F）或「基拉祈★ + 哲尔尼亚斯★ + 原始盖欧卡★」（360.5 F），零阿总层 3,611.3 F。'
       },
       {
-        title: '🌶️ 口味避坑 & 混刀神兽「单卡 vs 组队」差异',
-        text: '原始固拉多★必喂红·攻（+Atk/-SpA，高 3.8 层）；超级烈空坐★特攻（363.4 F）略胜物攻（361.7 F，通用物攻亦可）；骑拉帝纳两形态在水晶 3 人队专打超能系（物理暗影潜袭 120）故物攻更强且兼顾 Boss 战（单刷/对战塔才偏特攻）；哲尔尼亚斯若用远古零阿备选队，兼顾全玩法强烈建议按档案页喂红·攻（勿为远古 2 层差距改洗特攻）。幽暗抬至 345.4 F 后不必留槽硬卡，4 槽全开跑 2-2-2-2-1-1 最优！'
+        title: '🌶️ v0.6.35 混刀神兽 40 轮同种子口味实测避坑',
+        text: '全部由 40 轮同种子实机对比锁死：哲尔尼亚斯★（巢穴）必喂红·攻（362.7 vs 蓝·特攻 347.6，高 +10.9 层，且全玩法通用！）；比克提尼★（水晶）必喂红·攻（353.4 vs 343.1，高 +10.3 层！）；阿尔宙斯（妖精）★（远古）必喂蓝·特攻（363.0 vs 336.9，高 +23.1 层！）；骑拉帝纳双形态在水淹/陨石均喂红·攻（分别 +2.7/+2.0 层且兼顾 Boss 战）；洛奇亚★喂蓝·特攻（+4.6 层）；伊裴尔塔尔★蓝·特攻（362.7 F）与红·攻（362.2 F）几乎持平，沿用通用特攻即可；基拉祈★作平替时必喂蓝·特攻（+7.3 层）。'
       }
     ],
     zones: [
       {
-        key: 'flooded', name: '水淹区（浸水）', icon: '🌊', color: '#38bdf8', foes: ['water', 'grass', 'electric'],
+        key: 'lush', name: '繁茂区（繁茂）', icon: '🌿', color: '#22c55e', isNew: true, foes: ['grass', 'bug', 'fairy'],
         teams: [
           {
-            no: '1', fl: 377.0, range: '358–401', guardLoss: '1/40',
+            no: '1', fl: 391.9, range: '355–412', guardLoss: '6/40', dur: '约 159 分',
             members: [
-              { id: 64602, shiny: true, taste: 'spa' },
-              { id: 483, shiny: true, taste: 'spa' },
-              { id: 644, shiny: true, taste: 'atk' },
-            ],
-            note: '全地下最强单队（40 轮实测 377.0 层，最高突破 401 层）；无需超级进化与借用，三龙互抗水/草/电。'
-          },
-          {
-            no: '2', fl: 371.4, range: '325–394', guardLoss: '0/40',
-            members: [
-              { id: 643, shiny: true, taste: 'spa' },
-              { id: 64601, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 484, shiny: true, diff: '配超烈空坐' } },
-              { id: 71811, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 73841, shiny: true, diff: '未登场 -8.9层' } },
-            ],
-            note: '现版本全员已实装、40 轮 0 守卫翻车！比旧一图流普通版焰白/帝牙队（339.6 层）暴涨 +31.8 层；莱希拉姆与暗黑酋雷姆不互斥，超级电龙★亦可直接借好友。'
-          },
-        ]
-      },
-      {
-        key: 'tunnels', name: '坑道区（隧道）', icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'],
-        teams: [
-          {
-            no: '1', fl: 360.0, range: '332–386', guardLoss: '2/40',
-            members: [
-              { id: 484, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 64601, shiny: true, diff: '有超烈空时 +8.1层' } },
-              { id: 639, shiny: true, taste: 'atk', alt: { kind: 'down', id: 289, shiny: true, diff: '-4.8层' } },
-              { id: 73761, shiny: true, taste: 'atk' },
-            ],
-            note: '暗黑酋雷姆★调往水淹 2 后，由水淹 2 腾出的帕路奇亚★无缝补位（与其余 9 队 0 冲突，且水淹 2 赚回 +8.9 层，总层反超 +0.8 层！）；备选可用请假王★或自爆磁怪★替代代拉基翁★（约 354–355 层）。未来超级烈空坐★实装后，可将帕路奇亚★与暗黑酋雷姆★对调回原位。'
-          },
-          {
-            no: '2', fl: 358.4, range: '327–380', guardLoss: '3/40',
-            members: [
-              { id: 486, shiny: true, taste: 'atk' },
-              { id: 145, shiny: true, taste: 'spa' },
-              { id: 73761, shiny: true, taste: 'atk', borrow: true, alt: { kind: 'swap', id: 73061, shiny: true, diff: '-2.1层' } },
-            ],
-            note: '借好友 #1 满配超级巨金怪★（省去再练一只超级波士可多拉★且多推 +2.1 层）；若 0 借用则平替超级波士可多拉★（356.3 层）。'
-          },
-        ]
-      },
-      {
-        key: 'crystal', name: '水晶区（水晶）', icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'],
-        teams: [
-          {
-            no: '1', fl: 371.3, range: '318–395', guardLoss: '1/40',
-            members: [
-              { id: 74751, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 71501, shiny: true, diff: '-3.7层' } },
               { id: 250, shiny: true, taste: 'atk' },
-              { id: 48701, shiny: true, taste: 'atk' },
+              { id: 485, shiny: true, taste: 'spa' },
+              { id: 73061, shiny: true, taste: 'atk', borrowOpt: true, alt: { kind: 'swap', id: 72121, shiny: true, diff: '-2.2层/0借用必选' } },
             ],
-            note: '不抢莱希拉姆与原始固拉多即达 371.3 层（几乎追平原始固拉多水晶队 372.5 层），成功解放原始固拉多去补强幽暗区！超级艾路雷朵★亦可直接借好友省养成。'
-          },
-          {
-            no: '2', fl: 362.3, range: '308–383', guardLoss: '0/40',
-            members: [
-              { id: 72141, shiny: true, taste: 'atk' },
-              { id: 721, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 244, shiny: true, diff: '-1.3层' } },
-              { id: 487, shiny: true, taste: 'atk' },
-            ],
-            note: '新发现：波尔凯尼恩★（火/水抗冰钢且 40 轮 0 守卫翻车）小幅反超炎帝★（361.0 层）；若已满阶炎帝★可直接沿用，差距仅 1.3 层。'
+            note: 'v0.6.35 全地下断层第一神图（唯一突破 390+ F、最高冲至 412 层！）：凤王+席多蓝恩+超级波士可多拉全面抗死草/虫/妖精三系。超级波士可多拉★可直接借好友拿 +15% 碎片；也可用超级巨钳螳螂★（389.7 F，0 借用时必选以腾出波士可多拉给坑道）、盖诺赛克特（水流 389.4 F / 火焰 389.2 F）或超级耿鬼★（388.6 F）平替。'
           },
         ]
       },
       {
-        key: 'volcanic', name: '火山区（火山）', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'],
+        key: 'galleries', name: '坑道区（隧道）', icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'],
         teams: [
           {
-            no: '1', fl: 361.6, range: '324–385', guardLoss: '0/40',
+            no: '2', fl: 371.7, range: '348–393', guardLoss: '2/40', dur: '约 130 分',
             members: [
-              { id: 382, shiny: true, taste: 'spa' },
-              { id: 383, shiny: true, taste: 'atk' },
-              { id: 74601, shiny: true, taste: 'spa' },
+              { id: 639, shiny: true, taste: 'atk', alt: { kind: 'down', id: 289, shiny: true, diff: '-3.2层/省传说' } },
+              { id: 64602, shiny: true, taste: 'spa' },
+              { id: 73761, shiny: true, taste: 'atk', borrowOpt: true, alt: { kind: 'swap', id: 73061, shiny: true, diff: '-4.6层/0借用' } },
             ],
-            note: '经典三神联防常青树（40 轮 0 守卫翻车）：盖欧卡与固拉多扛火岩，autoSwitch 专切超级暴雪王★ 4 倍瞬杀烈咬陆鲨/土台龟/超甲狂犀守卫。'
+            note: '稳居第二梯队榜首且 40 轮仅 2 次守卫失利（下限高达 348 层！）：焰白酋雷姆★移驻坑道专杀飞行/虫守卫，代拉基翁★可平替请假王★（368.5 F）省下整只传说宝石；若繁茂当日刷出第 2 趟，此队也是最佳跨区替补（实测繁茂 363.3 F）。'
           },
+        ]
+      },
+      {
+        key: 'frozen', name: '冰封区（冰封）', icon: '❄️', color: '#38bdf8', isNew: true, foes: ['ice', 'water', 'flying'],
+        teams: [
           {
-            no: '2', fl: 356.4, range: '314–378', guardLoss: '2/40',
+            no: '3', fl: 369.5, range: '325–391', guardLoss: '5/40', dur: '约 128 分',
             members: [
+              { id: 486, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 145, shiny: true, diff: '-9.4层' } },
+              { id: 644, shiny: true, taste: 'atk' },
               { id: 73821, shiny: true, taste: 'spa' },
-              { id: 647, shiny: true, taste: 'spa' },
-              { id: 646, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 471, shiny: true, diff: '-0.5层' } },
             ],
-            note: '极力推荐用「冰伊布★」（40 轮实测 355.9 层，仅差 0.5 层！）平替酋雷姆★，省下整只传说宝石（冰伊布还可直接借好友！）。'
+            note: '新主题三甲之一：原始盖欧卡★完抗冰/水双系、捷克罗姆★电龙双本横扫水/飞行，搭配高种族值雷吉奇卡斯★直冲 369.5 层（全程无需借用常规超级）。'
+          },
+        ]
+      },
+      {
+        key: 'flooded', name: '水淹区（浸水）', icon: '🌊', color: '#0ea5e9', foes: ['water', 'grass', 'electric'],
+        teams: [
+          {
+            no: '4', fl: 363.9, range: '312–399', guardLoss: '5/40', dur: '约 148 分',
+            members: [
+              { id: 487, shiny: true, taste: 'atk' },
+              { id: 64601, shiny: true, taste: 'atk' },
+              { id: 71811, shiny: true, taste: 'spa', borrowOpt: true, alt: { kind: 'swap', id: 70031, shiny: true, diff: '-8.3层' } },
+            ],
+            note: '解放帝牙卢卡给工业、焰白给坑道、捷克罗姆给冰封后，改由抗水草电三系的骑拉帝纳★（物攻高 +2.7 层）+ 暗黑酋雷姆★ + 超级电龙★稳守 363.9 层（最高摸到 399 层！），超级电龙★可直接借好友享 +15% 碎片。'
           },
         ]
       },
@@ -1657,31 +1621,87 @@ window.PC_GUIDES = {
         key: 'ancient', name: '远古区（远古）', icon: '🏛️', color: '#facc15', foes: ['dragon', 'fighting', 'fairy'],
         teams: [
           {
-            no: '1', fl: 352.6, range: '305–382', guardLoss: '3/40',
+            no: '5', fl: 363.0, range: '323–381', guardLoss: '16/40', dur: '约 145 分',
             members: [
-              { id: 49317, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 716, shiny: true, diff: '零阿队 -4.3层' } },
-              { id: 249, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 385, shiny: true, diff: '配哲尔尼亚斯' } },
-              { id: 73761, shiny: true, taste: 'atk', borrow: true, alt: { kind: 'swap', id: 74451, shiny: true, diff: '0借用 -4.3层' } },
+              { id: 249, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 150, shiny: true, diff: '-3.0层' } },
+              { id: 49317, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 716, shiny: true, diff: '零阿路线见说明' } },
+              { id: 73761, shiny: true, taste: 'atk', borrow: true },
             ],
-            note: '借好友 #2 满配超级巨金怪★，相比「哲尔尼亚斯★ + 基拉祈★ + 超级烈咬陆鲨★」（348.3 层，守卫翻车 9/40）净增 +4.3 层且守卫翻车骤降至 3/40；不想练妖精阿尔宙斯与洛奇亚直接用后者零阿尔宙斯队即可（注：哲尔尼亚斯兼顾对战塔/Boss 强烈建议按档案页喂红·攻，无需为远古 2 层差距改洗特攻）。'
+            note: '借好友 #1 满配超级巨金怪★：沿用老玩家已练成的洛奇亚★（特攻比物攻高 +4.6 层）+ 妖精阿尔宙斯★（必喂特攻，高 +23.1 层！）经典铁三角，40 轮稳达 363.0 层；若无洛奇亚可用超梦★平替（360.0 F）。'
           },
         ]
       },
       {
-        key: 'shadowy', name: '幽暗区（暗影）', icon: '🌑', color: '#a78bfa', foes: ['ghost', 'dark', 'poison'],
+        key: 'hideout', name: '巢穴区（巢穴）', icon: '🐾', color: '#f43f5e', isNew: true, foes: ['fighting', 'dark', 'normal'],
         teams: [
           {
-            no: '1', fl: 345.4, range: '302–374', guardLoss: '0/40',
+            no: '6', fl: 362.7, range: '300–381', guardLoss: '4/40', dur: '约 134 分',
             members: [
-              { id: 485, shiny: true, taste: 'spa' },
+              { id: 717, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 385, shiny: true, diff: '-4.2层' } },
+              { id: 716, shiny: true, taste: 'atk' },
               { id: 73831, shiny: true, taste: 'atk' },
-              { id: 717, shiny: true, taste: 'spa' },
             ],
-            note: '全 10 队最关键的短板补强：把原始固拉多★调来搭档毒火双免的席多蓝恩★与抗鬼恶的伊裴尔塔尔★，相比旧一图流幽暗队（335.8 层）暴涨 +9.6 层且 40 轮 0 守卫翻车！'
+            note: '卡洛斯 XY 双神 + 原始固拉多★梦幻联动（40 轮仅 4 次守卫失利！）：哲尔尼亚斯★必喂红·攻（比蓝·特攻高 +10.9 层！）专克格斗/恶系，伊裴尔塔尔★特攻（362.7 F）与物攻（362.2 F）基本一致，全程 0 借用需求。'
+          },
+        ]
+      },
+      {
+        key: 'industrial', name: '工业区（工业）', icon: '⚙️', color: '#94a3b8', isNew: true, foes: ['electric', 'steel', 'poison'],
+        teams: [
+          {
+            no: '7', fl: 358.7, range: '319–376', guardLoss: '8/40', dur: '约 132 分',
+            members: [
+              { id: 483, shiny: true, taste: 'spa' },
+              { id: 64501, shiny: true, taste: 'atk' },
+              { id: 73761, shiny: true, taste: 'atk', borrow: true, alt: { kind: 'swap', id: 74451, shiny: true, diff: '-0.8层/0借用' } },
+            ],
+            note: '借好友 #2 满配超级巨金怪★：把毒免+电抗的帝牙卢卡★调来搭档土地云（灵兽形态）★，精准补齐工业区短板（较常规阵容暴涨 +10 层！）；若 0 借用则平替超级烈咬陆鲨★（357.9 F，差距仅 0.8 层！）。'
+          },
+        ]
+      },
+      {
+        key: 'volcanic', name: '火山区（火山）', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'],
+        teams: [
+          {
+            no: '8', fl: 357.4, range: '319–375', guardLoss: '6/40', dur: '约 104 分',
+            members: [
+              { id: 383, shiny: true, taste: 'atk' },
+              { id: 484, shiny: true, taste: 'spa', alt: { kind: 'swap', id: 245, shiny: true, diff: '-11.5层' } },
+              { id: 74601, shiny: true, taste: 'spa', borrowOpt: true },
+            ],
+            note: '将盖欧卡让给陨石区后，改由 4 倍抗火的帕路奇亚★搭档固拉多★ + 超级暴雪王★（autoSwitch 专切 4 倍秒杀烈咬陆鲨/土台龟/超甲狂犀守卫）依然稳推 357.4 层，且单趟耗时全榜最快（仅 ~104 分钟）！'
+          },
+        ]
+      },
+      {
+        key: 'crystal', name: '水晶区（水晶）', icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'],
+        teams: [
+          {
+            no: '9', fl: 353.4, range: '305–388', guardLoss: '5/40', dur: '约 114 分',
+            members: [
+              { id: 494, shiny: true, taste: 'atk', alt: { kind: 'swap', id: 244, shiny: true, diff: '-5.8层' } },
+              { id: 643, shiny: true, taste: 'spa' },
+              { id: 72141, shiny: true, taste: 'atk', borrowOpt: true, alt: { kind: 'swap', id: 74751, shiny: true, diff: '-12.0层' } },
+            ],
+            note: '凤王前往繁茂后，由比克提尼★（必喂红·攻，比蓝·特攻高 +10.3 层！）+ 莱希拉姆★ + 超级赫拉克罗斯★火格双核接管水晶区，40 轮仅 5 次守卫失利；超级赫拉克罗斯★可直接借好友触发 +15% 碎片。'
+          },
+        ]
+      },
+      {
+        key: 'meteor', name: '陨石区（陨石）', icon: '☄️', color: '#c084fc', isNew: true, foes: ['dragon', 'fire', 'psychic'],
+        teams: [
+          {
+            no: '10', fl: 353.4, range: '304–376', guardLoss: '6/40', dur: '约 112 分',
+            members: [
+              { id: 382, shiny: true, taste: 'spa' },
+              { id: 48701, shiny: true, taste: 'atk' },
+              { id: 74451, shiny: true, taste: 'atk', borrowOpt: true, alt: { kind: 'swap', id: 71301, shiny: true, diff: '-1.6层/0借用' } },
+            ],
+            note: '守卫仅 5 只的新主题：盖欧卡★抗火、骑拉帝纳（起源形态）★（物攻略优 +2.0 层）破超能/龙、超级烈咬陆鲨★扫场；若 0 借用需将烈咬陆鲨让给工业，改借/自备超级暴鲤龙★仅降 1.6 层（351.8 F）。'
           },
         ]
       },
     ],
-    footnote: '模拟方法：直接拉起 PokéCatch v0.6.332 官方源码 Underground.simulate() + lootSum()，经 402 组初筛（4,824 场）+ 115 组高潜力阵容 40 轮完全相同独立新种子复验（4,600+ 场）。口味统一为单攻满配（红·攻 = +20% Atk / -20% SpA，蓝·特攻 = +20% SpA / -20% Atk），均从 150 层起跳。右上角「查看原版一图流」保留社区早期原图对照。'
+    footnote: '模拟方法：直接拉起 PokéCatch v0.6.35 官方源码 Underground.simulate() + lootSum()，经全 202 候补 12 主题单刷初筛（18,864 场）→ 1,098 组 3 人队实机寻优（~20,000 场）→ 447 组高潜力阵容无偏 20 种子精确分支定界（覆盖 1,100 万+分支、0 超时全局收敛）→ 最终 83 组核心阵容与平替/口味在 40 组全新独立种子下全战利品复验（3,320 场）。口味统一为单攻满配（红·攻 = +20% Atk / -20% SpA，蓝·特攻 = +20% SpA / -20% Atk），全员 Lv.100 ★5 闪光 +20%，均从 150 层起跳。右上角「查看社区原版一图流」保留早期原图对照。'
   }
 };

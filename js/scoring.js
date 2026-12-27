@@ -1,10 +1,10 @@
 'use strict';
 
-// PokéCatch 真实游戏引擎评分系统 v2（基于 v0.6.292 本体源码 app.js 机制）
+// PokéCatch 真实游戏引擎评分系统 v2（基于 v0.6.35 本体源码 app.js 机制）
 // - 线性 HP 公式：floor((2*HP + 110) * mult * 2.5 * 1.1)
 // - Boss 战：对接 64 只真实终局传说/超级团战 Boss，复现源码 Hs() 乘法输出×生存 + 真实 1/60 灼伤/中毒 DOT
 // - 对战塔：对接 332 只真实终局敌池（高楼层 Top 80），评估跨层不回血平均战损 + 先手秒杀免伤 + 真实防御抗性
-// - 地下探险：对接 6 大区真实 1–6 世代野怪池 + 每 10 层 2× 神奥 Top 10 守卫池，结合 autoSwitch 联防专精收益
+// - 地下探险：对接 v0.6.35 12 大主题真实 1–6 世代野怪池 + 每 10 层 2× 神奥 Top 10 守卫池，结合 autoSwitch 联防专精收益
 // 种族值顺序：HP(0), 攻击(1), 防御(2), 特攻(3), 特防(4), 速度(5)
 (function (global) {
   const defaultWeights = {
@@ -59,6 +59,12 @@
     ['ice', 'psychic', 'steel'],
     ['normal', 'bug', 'flying'],
     ['dragon', 'fighting', 'fairy'],
+    ['grass', 'bug', 'fairy'],
+    ['electric', 'steel', 'poison'],
+    ['ice', 'water', 'flying'],
+    ['ghost', 'ground', 'rock'],
+    ['fighting', 'dark', 'normal'],
+    ['dragon', 'fire', 'psychic'],
   ];
 
   const undergroundZoneNames = [
@@ -68,6 +74,12 @@
     { key: 'crystal', zh: '水晶区', en: 'Crystal', icon: '💎' },
     { key: 'tunnels', zh: '隧道区', en: 'Tunnels', icon: '⛏️' },
     { key: 'ancient', zh: '远古区', en: 'Ancient', icon: '🏛️' },
+    { key: 'lush', zh: '繁茂区', en: 'Lush', icon: '🌿' },
+    { key: 'industrial', zh: '工业区', en: 'Industrial', icon: '⚙️' },
+    { key: 'frozen', zh: '冰封区', en: 'Frozen', icon: '❄️' },
+    { key: 'ossuary', zh: '骸骨区', en: 'Ossuary', icon: '💀' },
+    { key: 'hideout', zh: '巢穴区', en: 'Hideout', icon: '🐾' },
+    { key: 'meteor', zh: '陨石区', en: 'Meteor', icon: '☄️' },
   ];
 
   const TYPE_LIST = [
@@ -318,7 +330,7 @@
       if (f) towerFoes.push(f);
     }
 
-    // 地下 6 大区：同时保留全量 wild（供 box-dispatch.js 精确整队协同）与分层抽样 wildSample（供 880 全图鉴毫秒级评分）
+    // 地下 12 大主题：同时保留全量 wild（供 box-dispatch.js 精确整队协同）与分层抽样 wildSample（供 880 全图鉴毫秒级评分）
     const ugZones = {};
     for (const meta of undergroundZoneNames) {
       const pool = eng.ugPools?.[meta.key];

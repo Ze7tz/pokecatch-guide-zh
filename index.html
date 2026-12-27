@@ -63,8 +63,8 @@
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.332 实机引擎算法 v2 · 880 形态 · 动态闪光</span></h1>
-            <p class="hero-desc">基于开源 v0.6.332 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 6 大区真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，已同步超级大嘴娃/恰雷姆与卡洛斯传说专属招式平衡调整。</p>
+            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.35 实机引擎算法 v2 · 12 主题 · 880 形态</span></h1>
+            <p class="hero-desc">基于开源 v0.6.35 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 12 主题真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，已同步超级大嘴娃/恰雷姆与卡洛斯传说专属招式平衡调整。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact" id="btn-export-custom">📤 导出自定义</button>
@@ -110,7 +110,7 @@
             <button type="button" class="btn compact" id="reset-weights">恢复默认权重</button>
           </div>
           <div id="weight-fields" class="weight-fields"></div>
-          <p class="section-sub" style="margin:0;">修改任意权重后，全图鉴 880 形态评分、梯队排位与地下六区推荐都会立即重新计算（Boss 与地下探险不计速度）。</p>
+          <p class="section-sub" style="margin:0;">修改任意权重后，全图鉴 880 形态评分、梯队排位与地下 12 主题推荐都会立即重新计算（Boss 与地下探险不计速度）。</p>
         </div>
 
         <div id="selection-bar" class="selection-bar" hidden></div>
@@ -130,12 +130,12 @@
         </details>
       </div>
 
-      <!-- 地下探险模式专属：匈牙利算法六区不重复智能配队 -->
+      <!-- 地下探险模式专属：匈牙利算法 12 主题不重复智能配队 -->
       <div class="card" id="zone-alloc-section" hidden>
         <div class="section-head">
           <div>
-            <h2>🧭 地下探险每日六区最优配队（匈牙利算法）</h2>
-            <p class="section-sub">每个主题区最多分配 10 只最终进化宝可梦，跨形态同物种全局仅出场 1 次，以最大化六区总评分。</p>
+            <h2>🧭 地下探险每日 12 主题最优配队（匈牙利算法）</h2>
+            <p class="section-sub">每个主题区最多分配 10 只最终进化宝可梦，跨形态同物种全局仅出场 1 次，以最大化 12 大主题总评分。</p>
             <p class="section-sub" id="zone-plan-score" style="color:var(--emerald);font-weight:700;"></p>
           </div>
           <div class="pill-group">
@@ -569,8 +569,8 @@
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
           <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 协同派遣 &amp; Rank 5 满阶榜</button>
-          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（v0.6.332 终局 10 队）</button>
-          <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（12/16 FAQ）</button>
+          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（v0.6.35 终局 10 队）</button>
+          <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（v0.6.35 提速版）</button>
           <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19）</button>
         </div>
       </div>
@@ -590,8 +590,8 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h2>📊 v0.6.332 本体引擎 40 轮同种子精测总对比</h2>
-              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由游戏本体 Underground.simulate() 直出（150 层起跳，含精确碎片与至尊晶洞产出）</p>
+              <h2>📊 v0.6.35 本体引擎 40 轮同种子精测总对比</h2>
+              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由 v0.6.35 游戏本体 Underground.simulate() 直出（150 层起跳，含精确碎片与至尊晶洞产出）</p>
             </div>
           </div>
           <div class="data-table-wrap">
@@ -675,12 +675,12 @@
       <div class="card dispatch-card" id="ug-dispatch-card">
         <div class="section-head">
           <div>
-            <h2>🤖 我的电脑 · 地下探险智能派遣推荐（实机联防算法 v2） <span class="version-pill" id="dispatch-box-badge"></span></h2>
-            <p class="section-sub">复现 v0.6.292 实机 <code>autoSwitch</code> 自动换人机制 + 1–6 世代全野怪池 + 2× 神奥守卫池，严格遵守每队限 1 超级、莱希拉姆↔焰白 / 捷克罗姆↔暗黑互斥及多形态唯一规则，自动优化 4 队全局联防并内置实机蒙特卡洛预期层数估算。</p>
+            <h2>🤖 我的电脑 · 地下探险智能派遣推荐（v0.6.35 12 主题实机联防 v2） <span class="version-pill" id="dispatch-box-badge"></span></h2>
+            <p class="section-sub">复现 v0.6.35 实机 <code>autoSwitch</code> 自动换人机制 + 12 大主题 1–6 世代全野怪池 + 2× 神奥守卫池，严格遵守每队限 1 超级、莱希拉姆↔焰白 / 捷克罗姆↔暗黑互斥及多形态唯一规则，自动优化 4 队全局联防并内置实机蒙特卡洛预期层数估算。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact active" data-dispatch-view="bays">🎯 4 探险位联合派遣</button>
-            <button type="button" class="btn compact" data-dispatch-view="all6">📊 我的电脑六区实力榜</button>
+            <button type="button" class="btn compact" data-dispatch-view="all6">📊 我的电脑 12 主题实力榜</button>
             <button type="button" class="btn compact" id="dispatch-btn-open-box">💻 管理电脑</button>
           </div>
         </div>
@@ -1161,7 +1161,7 @@
           </select>
           <select id="box-sort">
             <option value="power">按地下最优区战力</option>
-            <option value="avg">按地下六区均分</option>
+            <option value="avg">按地下 12 主题均分</option>
             <option value="rank">按 Rank / 异色</option>
             <option value="dex">按图鉴编号</option>
           </select>
@@ -1429,7 +1429,7 @@
 
           <div id="dlg-ug-sec" style="margin-bottom:16px;" hidden>
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
-              <strong>⛏️ 地下探险六区表现分析</strong>
+              <strong>⛏️ 地下探险 12 主题表现分析</strong>
               <span id="dlg-ug-score" style="font-size:0.78rem;color:var(--emerald);font-weight:700;"></span>
             </div>
             <div class="ug-zone-tabs" id="dlg-ug-tabs"></div>
@@ -1515,13 +1515,13 @@
   <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
   <script src="js/data-dex.js?v=0.6.332"></script>
   <script src="js/data-weights.js?v=0.6.332"></script>
-  <script src="js/data-engine.js?v=0.6.332"></script>
-  <script src="js/data-guides.js?v=0.6.332e"></script>
+  <script src="js/data-engine.js?v=0.6.35"></script>
+  <script src="js/data-guides.js?v=0.6.35"></script>
   <script src="js/data-story.js?v=0.6.342"></script>
-  <script src="js/scoring.js?v=0.6.292"></script>
-  <script src="js/app.js?v=0.6.332c"></script>
+  <script src="js/scoring.js?v=0.6.35"></script>
+  <script src="js/app.js?v=0.6.35"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
-  <script src="js/box-dispatch.js?v=0.6.332"></script>
+  <script src="js/box-dispatch.js?v=0.6.35"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>
   <script src="js/story-guide.js?v=0.6.342b"></script>
 </body>

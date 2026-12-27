@@ -765,7 +765,8 @@
     const eligible = pokemon.filter((p) => p.finalEvolution && scores.has(p.id) && (!activeOnly || p.gemRarity === rarity));
     const teams = scoring.allocateUndergroundTeams(eligible, scores);
     const total = teams.flat().reduce((sum, item) => sum + item.zone.rating, 0);
-    $('zone-plan-score').textContent = `六区全局最优总评分：${num2.format(total)}（已分配 ${teams.flat().length} / 60 个位置，跨形态无物种重复）`;
+    const totalSlots = scoring.undergroundZones.length * scoring.undergroundCandidatesPerZone;
+    $('zone-plan-score').textContent = `12 主题全局最优总评分：${num2.format(total)}（已分配 ${teams.flat().length} / ${totalSlots} 个位置，跨形态无物种重复）`;
 
     const grid = $('zone-alloc-grid');
     grid.replaceChildren();
@@ -1620,7 +1621,7 @@
             <th>借用需求</th>
             <th>单日总层数</th>
             <th>场均层数</th>
-            <th>相对旧一图流</th>
+            <th>相对 v0.6.332 旧解</th>
             <th>日均直接碎片</th>
             <th>日均至尊晶洞</th>
           </tr>
@@ -1650,7 +1651,10 @@
 
     const wrap = $('onemap-zones-container');
     wrap.replaceChildren();
-    const zoneIndexMap = { volcanic: 0, flooded: 1, shadowy: 2, crystal: 3, tunnels: 4, ancient: 5 };
+    const zoneIndexMap = {
+      volcanic: 0, flooded: 1, shadowy: 2, dark: 2, crystal: 3, tunnels: 4, galleries: 4, ancient: 5,
+      lush: 6, industrial: 7, frozen: 8, ossuary: 9, hideout: 10, meteor: 11,
+    };
     const altLabel = { up: '↑上位', down: '↓下位', swap: '⇄平替' };
 
     for (const z of data.zones) {
@@ -1659,7 +1663,14 @@
 
       const head = el('div', '', 'ug-zone-head');
       const titleWrap = el('div');
-      titleWrap.append(el('div', `${z.icon} ${z.name}`, 'ug-zone-title'));
+      const titleEl = el('div', `${z.icon} ${z.name}`, 'ug-zone-title');
+      if (z.isNew) {
+        const newTag = el('span', '🆕 v0.6.35 新主题', 'dp-tag dp-mega');
+        newTag.style.marginLeft = '8px';
+        newTag.style.verticalAlign = 'middle';
+        titleEl.append(newTag);
+      }
+      titleWrap.append(titleEl);
       const foeRow = el('div', '', 'types-row');
       foeRow.style.marginTop = '6px';
       for (const fk of z.foes) foeRow.append(typeBadge(typeByKey.get(fk), false));
@@ -1674,6 +1685,7 @@
         const metaParts = [`预期 ${tm.fl} 层`];
         if (tm.range) metaParts.push(`区间 ${tm.range}`);
         if (tm.guardLoss) metaParts.push(`守卫败 ${tm.guardLoss}`);
+        if (tm.dur) metaParts.push(`单趟 ${tm.dur}`);
         top.append(
           el('span', `推荐队伍 ${tm.no}`, 'onemap-team-no'),
           el('span', metaParts.join(' · '), 'onemap-team-fl')
@@ -1686,7 +1698,7 @@
           const cell = el('div', '', 'onemap-member-cell');
           const mainBtn = el('button', '', 'onemap-member-btn');
           mainBtn.type = 'button';
-          mainBtn.onclick = () => openProfile(p.id, zoneIndexMap[z.key]);
+          mainBtn.onclick = () => openProfile(p.id, zoneIndexMap[z.key] ?? null);
           mainBtn.append(
             createSprite(p.id, 'sm'),
             (() => {
@@ -1701,7 +1713,9 @@
                 tagRow.append(tTag);
               }
               if (m.borrow) {
-                tagRow.append(el('span', '🤝 借好友', 'dp-tag dp-mega'));
+                tagRow.append(el('span', '🤝 必借好友', 'dp-tag dp-mega'));
+              } else if (m.borrowOpt) {
+                tagRow.append(el('span', '🤝 可借+15%碎片', 'dp-tag'));
               }
               info.append(nm, tagRow);
               return info;
@@ -1714,7 +1728,7 @@
             if (ap) {
               const altBtn = el('button', '', 'onemap-alt-btn');
               altBtn.type = 'button';
-              altBtn.onclick = () => openProfile(ap.id, zoneIndexMap[z.key]);
+              altBtn.onclick = () => openProfile(ap.id, zoneIndexMap[z.key] ?? null);
               altBtn.append(
                 el('span', `${altLabel[m.alt.kind] || '替代'}${m.alt.diff ? ` (${m.alt.diff})` : ''}`, 'onemap-alt-kind ' + m.alt.kind),
                 el('span', `${ap.name}${m.alt.shiny ? ' ✨' : '（普通）'}`)
@@ -2638,8 +2652,8 @@
     zygarde: { title: '基格尔德细胞刷取攻略（v0.6.22）· 高清原图', src: guides.zygardeCellsGuide.image },
     invest: { title: '稀有 & 罕见升阶优先榜（v0.6.33 · 满配 Top 10）· 高清原图', src: guides.investmentTiers.image },
     undergroundRank5: { title: '地下探险六区模拟榜（v0.6.251 · Rank 5 含妖精阿尔宙斯与远古区妖精敌池）· 高清原图', src: guides.undergroundGuideRank5.image },
-    undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.332 实机 10 队最优解）', src: guides.undergroundOneMap.image },
-    undergroundStartFaq: { title: '地下探险起始层数选择指南（2026-12-16 碎片与晶洞实算）· 高清原图', src: guides.undergroundStartFloorFaq.image },
+    undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.35 实机 12 主题终局 10 队最优解）', src: guides.undergroundOneMap.image },
+    undergroundStartFaq: { title: '地下探险起始层数选择指南（12/16 旧速度原图对照 · 页面数据已更新为 v0.6.35 新凿岩速度）', src: guides.undergroundStartFloorFaq.image },
     underground: { title: '地下探险六区模拟榜（v0.5.19 · Rank 0 历史榜）· 高清原图', src: guides.undergroundGuide.image },
     farming: { title: '自动重放挂机刷取攻略（v0.6.2 · 77 循环）· 高清原图', src: guides.farmingGuide.image },
     rankUpCandy: { title: '升阶吃糖策略指南（大号经验糖果 vs 神奇糖果 · 12/18）· 高清原图', src: guides.rankUpCandyGuide.image },

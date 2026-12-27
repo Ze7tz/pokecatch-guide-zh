@@ -205,6 +205,10 @@ vm.runInNewContext(fs.readFileSync(path.join(root, 'js/box-dispatch.js'), 'utf8'
 const dispatchRes = sandbox.PCBox.computeOptimalDispatch(['volcanic', 'tunnels', 'flooded', 'ancient'], 3);
 const allPicks = dispatchRes.teams.flatMap(t => t.picks);
 if (allPicks.length !== 12) throw new Error('Expected 12 dispatched picks, got ' + allPicks.length);
+const newThemesRes = sandbox.PCBox.computeOptimalDispatch(['lush', 'frozen', 'industrial', 'hideout'], 3);
+if (newThemesRes.teams.flatMap(t => t.picks).length !== 12) throw new Error('Expected 12 picks across v0.6.35 new themes');
+const newThemesRes2 = sandbox.PCBox.computeOptimalDispatch(['meteor', 'ossuary'], 3);
+if (newThemesRes2.teams.flatMap(t => t.picks).length !== 6) throw new Error('Expected 6 picks across meteor+ossuary');
 const highRankPicked = allPicks.filter(p => p.unit.rank === 5).length;
 if (highRankPicked < 10) {
   throw new Error(`Dispatch regression: only ${highRankPicked}/12 picks are ★5 powerhouses (picked IDs: ${allPicks.map(p => p.unit.id).join(',')})`);
@@ -215,7 +219,7 @@ const volcIds = volcOnly.picks.map(p => p.unit.id);
 if (volcIds.includes(103) || (volcOnly.sim?.avg || 0) < 340) {
   throw new Error('Volcanic optimal team fell into weak trap: ' + volcIds.join(',') + ' avg=' + (volcOnly.sim?.avg || 0));
 }
-console.log('Box dispatch check: 4 teams (12/12 picks, ★5 powerhouses:', highRankPicked + '/12) | Avg sim floor:', avgSimFloor.toFixed(1), '| Volcanic solo:', volcOnly.picks.map(p => p.unit.entry.name).join('+') + '(' + volcOnly.sim.avg.toFixed(1) + 'F)');
+console.log('Box dispatch check: 4 teams (12/12 picks, ★5 powerhouses:', highRankPicked + '/12) | Avg sim floor:', avgSimFloor.toFixed(1), '| New 6 themes OK (Lush avg:', (newThemesRes.teams[0].sim?.avg || 0).toFixed(1) + 'F) | Volcanic solo:', volcOnly.picks.map(p => p.unit.entry.name).join('+') + '(' + volcOnly.sim.avg.toFixed(1) + 'F)');
 
 // 6. Regression check: pc-box-1 import + Daily Activity (CandyRun 6-mon + BlocBoss 10-mon)
 vm.runInNewContext(fs.readFileSync(path.join(root, 'js/daily-dispatch.js'), 'utf8'), sandbox, { filename: 'js/daily-dispatch.js' });

@@ -1,7 +1,7 @@
 'use strict';
 
-// 💻 宝可梦电脑 + 🤖 地下探险协同派遣引擎 v2（基于 v0.6.292 源码实机 autoSwitch 模型）
-// 严格遵循 PokéCatch v0.6.292 源码规则：
+// 💻 宝可梦电脑 + 🤖 地下探险协同派遣引擎 v2（基于 v0.6.35 源码 12 主题实机 autoSwitch 模型）
+// 严格遵循 PokéCatch v0.6.35 源码规则：
 // - 全员（含传说、洛托姆、超级进化）可分别拥有 1 只普通个体(n) + 1 只异色个体(s)，Rank(★0–★5) 独立养成
 // - 异色加成按所属地区异色图鉴完成度计算：每满 10% +2%，最高 +20%（×1.00 ~ ×1.20）
 // - 严格校验源码硬规则：每队最多 1 只超级、TEAM_APART（莱希拉姆↔焰白/捷克罗姆↔暗黑互斥）、single 多形态唯一
@@ -41,12 +41,18 @@
   const R5_MULT = Math.pow(1.15, 5);
 
   const ZONES = [
-    { idx: 0, key: 'volcanic', name: '火山区', en: 'Volcanic', icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'] },
-    { idx: 1, key: 'flooded',  name: '浸水区', en: 'Flooded',  icon: '🌊', color: '#38bdf8', foes: ['water', 'grass', 'electric'] },
-    { idx: 2, key: 'shadowy',  name: '暗影区', en: 'Shadowy',  icon: '🌑', color: '#a78bfa', foes: ['ghost', 'dark', 'poison'] },
-    { idx: 3, key: 'crystal',  name: '水晶区', en: 'Crystal',  icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'] },
-    { idx: 4, key: 'tunnels',  name: '隧道区', en: 'Tunnels',  icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'] },
-    { idx: 5, key: 'ancient',  name: '远古区', en: 'Ancient',  icon: '🏛️', color: '#facc15', foes: ['dragon', 'fighting', 'fairy'] },
+    { idx: 0,  key: 'volcanic',   name: '火山区', en: 'Volcanic',   icon: '🌋', color: '#fb923c', foes: ['fire', 'rock', 'ground'] },
+    { idx: 1,  key: 'flooded',    name: '浸水区', en: 'Flooded',    icon: '🌊', color: '#38bdf8', foes: ['water', 'grass', 'electric'] },
+    { idx: 2,  key: 'shadowy',    name: '暗影区', en: 'Shadowy',    icon: '🌑', color: '#a78bfa', foes: ['ghost', 'dark', 'poison'] },
+    { idx: 3,  key: 'crystal',    name: '水晶区', en: 'Crystal',    icon: '💎', color: '#60a5fa', foes: ['ice', 'psychic', 'steel'] },
+    { idx: 4,  key: 'tunnels',    name: '隧道区', en: 'Tunnels',    icon: '⛏️', color: '#f59e0b', foes: ['normal', 'bug', 'flying'] },
+    { idx: 5,  key: 'ancient',    name: '远古区', en: 'Ancient',    icon: '🏛️', color: '#facc15', foes: ['dragon', 'fighting', 'fairy'] },
+    { idx: 6,  key: 'lush',       name: '繁茂区', en: 'Lush',       icon: '🌿', color: '#22c55e', foes: ['grass', 'bug', 'fairy'] },
+    { idx: 7,  key: 'industrial', name: '工业区', en: 'Industrial', icon: '⚙️', color: '#94a3b8', foes: ['electric', 'steel', 'poison'] },
+    { idx: 8,  key: 'frozen',     name: '冰封区', en: 'Frozen',     icon: '❄️', color: '#0ea5e9', foes: ['ice', 'water', 'flying'] },
+    { idx: 9,  key: 'ossuary',    name: '骸骨区', en: 'Ossuary',    icon: '💀', color: '#a8a29e', foes: ['ghost', 'ground', 'rock'] },
+    { idx: 10, key: 'hideout',    name: '巢穴区', en: 'Hideout',    icon: '🐾', color: '#f43f5e', foes: ['fighting', 'dark', 'normal'] },
+    { idx: 11, key: 'meteor',     name: '陨石区', en: 'Meteor',     icon: '☄️', color: '#c084fc', foes: ['dragon', 'fire', 'psychic'] },
   ];
   const zoneByKey = new Map(ZONES.map((z) => [z.key, z]));
 
@@ -1734,7 +1740,7 @@
       deepSimBtn.textContent = deepSimRuns >= 60 ? '⚡ 已深度验算 (60轮)' : '⚡ 深度模拟 (60轮)';
 
       $('dispatch-summary').textContent =
-        `已按 v0.6.292 实机 autoSwitch 联防模型规划 ${activeBays.length} 支最优队伍（已派 ${filled}/${slotCount} 席 · 四队实机均层约 ${num1.format(avgFloorAll)} 层` +
+        `已按 v0.6.35 12 主题实机 autoSwitch 联防模型规划 ${activeBays.length} 支最优队伍（已派 ${filled}/${slotCount} 席 · 四队实机均层约 ${num1.format(avgFloorAll)} 层` +
         (strictNoDupSpecies ? ' · 严禁同物种同队' : ' · 软优先拆分同物种') +
         (unitCount < slotCount ? ` · 当前可用仅 ${unitCount} 只` : '') + ' · 注：含满口味方块通常再 +5~12 层）';
 
@@ -1833,7 +1839,7 @@
       const weakest = zoneStats.reduce((a, b) => (b.top3Avg < a.top3Avg ? b : a));
       const strongest = zoneStats.reduce((a, b) => (b.top3Avg > a.top3Avg ? b : a));
       $('dispatch-summary').textContent =
-        `我的电脑六区实力概览（v0.6.292 真实野怪+守卫池）· 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
+        `我的电脑 12 主题实力概览（v0.6.35 真实野怪+守卫池）· 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
 
       for (const { z, ranked, top3Avg } of zoneStats) {
         const isWeakest = z.key === weakest.z.key && zoneStats.length > 1;

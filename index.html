@@ -7,7 +7,7 @@
   <script>
     (function(){try{var t=localStorage.getItem('pokecatch-zh-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=0.6.342">
+  <link rel="stylesheet" href="css/styles.css?v=0.6.35d">
 </head>
 <body>
   <header class="topbar">
@@ -590,13 +590,17 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h2>📊 v0.6.35 本体引擎 40 轮同种子精测总对比</h2>
-              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由 v0.6.35 游戏本体 Underground.simulate() 直出（150 层起跳，含精确碎片与至尊晶洞产出）</p>
+              <h2>📊 v0.6.35 本体引擎 40 轮同种子精测总对比（点击下方方案一键切换阵容）</h2>
+              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由 v0.6.35 游戏本体 Underground.simulate() 直出（150 层起跳）· 点击带按钮的方案行即可在下方实时切换完整 10 队</p>
             </div>
           </div>
           <div class="data-table-wrap">
             <table class="data-table" id="onemap-benchmarks-table"></table>
           </div>
+        </div>
+        <div class="card onemap-preset-card" id="onemap-preset-bar">
+          <div class="pill-group" id="onemap-preset-btns"></div>
+          <p class="section-sub" id="onemap-preset-summary" style="margin:8px 0 0;"></p>
         </div>
         <div id="onemap-zones-container"></div>
         <div class="footnote" id="onemap-footnote"></div>
@@ -1516,10 +1520,10 @@
   <script src="js/data-dex.js?v=0.6.332"></script>
   <script src="js/data-weights.js?v=0.6.332"></script>
   <script src="js/data-engine.js?v=0.6.35"></script>
-  <script src="js/data-guides.js?v=0.6.35c"></script>
+  <script src="js/data-guides.js?v=0.6.35d"></script>
   <script src="js/data-story.js?v=0.6.342"></script>
   <script src="js/scoring.js?v=0.6.35"></script>
-  <script src="js/app.js?v=0.6.35"></script>
+  <script src="js/app.js?v=0.6.35d"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
   <script src="js/box-dispatch.js?v=0.6.35"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>

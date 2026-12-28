@@ -1604,6 +1604,8 @@
     renderUndergroundMode();
   }
 
+  let oneMapPreset = 'optimal';
+
   function initUndergroundOneMap() {
     const data = guides.undergroundOneMap;
     if (!data) return;
@@ -1612,6 +1614,32 @@
     $('onemap-banner').textContent = data.banner;
     $('onemap-footnote').textContent = data.footnote;
 
+    const varWrap = $('onemap-variants');
+    if (varWrap) {
+      varWrap.replaceChildren();
+      for (const v of data.variants || []) {
+        const box = el('div', '', 'change-item');
+        box.append(el('strong', v.title), el('span', v.text));
+        varWrap.append(box);
+      }
+    }
+
+    renderUndergroundOneMapPreset();
+  }
+
+  function setOneMapPreset(key) {
+    const data = guides.undergroundOneMap;
+    if (!data?.presets?.[key]) return;
+    oneMapPreset = key;
+    renderUndergroundOneMapPreset();
+  }
+
+  function renderUndergroundOneMapPreset() {
+    const data = guides.undergroundOneMap;
+    if (!data) return;
+    const preset = data.presets?.[oneMapPreset] || data.presets?.optimal || { overrides: {} };
+
+    // 1. 可点击切换的基准对比表
     const benchTable = $('onemap-benchmarks-table');
     if (benchTable && data.benchmarks) {
       benchTable.innerHTML = `
@@ -1626,29 +1654,54 @@
             <th>日均至尊晶洞</th>
           </tr>
         </thead>
-        <tbody>${data.benchmarks.map((b) => `
-          <tr${b.top ? ' class="win-row"' : ''}>
-            <td><strong>${b.name}</strong></td>
+        <tbody>${data.benchmarks.map((b) => {
+          const isSel = Boolean(b.presetKey);
+          const isAct = isSel && b.presetKey === oneMapPreset;
+          const rowCls = [
+            b.top ? 'win-row' : '',
+            isSel ? 'onemap-bench-selectable' : '',
+            isAct ? 'is-active' : '',
+          ].filter(Boolean).join(' ');
+          const actionBadge = isSel
+            ? `<button type="button" class="onemap-row-btn${isAct ? ' active' : ''}" data-preset="${b.presetKey}">${isAct ? '✓ 当前查看' : '切换阵容'}</button>`
+            : '<span class="onemap-ref-tag">参考</span>';
+          return `
+          <tr class="${rowCls}"${isSel ? ` data-preset="${b.presetKey}" tabindex="0" role="button" aria-pressed="${isAct}"` : ''}>
+            <td><div class="onemap-bench-name">${actionBadge}<strong>${b.name}</strong></div></td>
             <td>${b.borrow}</td>
-            <td class="${b.top ? 'win-val' : ''}"><strong>${b.totalFl}</strong></td>
+            <td class="${isAct || b.top ? 'win-val' : ''}"><strong>${b.totalFl}</strong></td>
             <td>${b.avgFl}</td>
-            <td class="${b.top ? 'win-val' : ''}">${b.diff}</td>
+            <td class="${isAct || b.top ? 'win-val' : ''}">${b.diff}</td>
             <td>${b.shards}</td>
-            <td class="${b.top ? 'win-val' : ''}">${b.supreme}</td>
-          </tr>`).join('')}
+            <td class="${isAct || b.top ? 'win-val' : ''}">${b.supreme}</td>
+          </tr>`;
+        }).join('')}
         </tbody>`;
-    }
-
-    const varWrap = $('onemap-variants');
-    if (varWrap) {
-      varWrap.replaceChildren();
-      for (const v of data.variants || []) {
-        const box = el('div', '', 'change-item');
-        box.append(el('strong', v.title), el('span', v.text));
-        varWrap.append(box);
+      for (const tr of benchTable.querySelectorAll('tr[data-preset]')) {
+        const key = tr.dataset.preset;
+        tr.onclick = () => setOneMapPreset(key);
+        tr.onkeydown = (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setOneMapPreset(key); }
+        };
       }
     }
 
+    // 2. 顶部快捷方案切换按钮条
+    const presetBtns = $('onemap-preset-btns');
+    if (presetBtns && data.presets) {
+      presetBtns.replaceChildren();
+      for (const [key, meta] of Object.entries(data.presets)) {
+        const btn = el('button', meta.label, 'btn compact' + (key === oneMapPreset ? ' primary active' : ''));
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(key === oneMapPreset));
+        btn.onclick = () => setOneMapPreset(key);
+        presetBtns.append(btn);
+      }
+    }
+    const presetSummary = $('onemap-preset-summary');
+    if (presetSummary) presetSummary.textContent = preset.summary || '';
+
+    // 3. 按当前选中方案渲染 10 个主题队伍卡片（并按预期层数从高到低排）
     const wrap = $('onemap-zones-container');
     wrap.replaceChildren();
     const zoneIndexMap = {
@@ -1657,8 +1710,15 @@
     };
     const altLabel = { up: '↑上位', down: '↓下位', swap: '⇄平替' };
 
-    for (const z of data.zones) {
-      const box = el('div', '', 'ug-zone-box onemap-zone-box');
+    const resolvedZones = data.zones.map((z) => {
+      const ov = preset.overrides?.[z.key];
+      const baseTm = z.teams[0];
+      const tm = ov ? { ...baseTm, ...ov } : baseTm;
+      return { z, tm };
+    }).sort((a, b) => b.tm.fl - a.tm.fl);
+
+    resolvedZones.forEach(({ z, tm }, idx) => {
+      const box = el('div', '', 'ug-zone-box onemap-zone-box' + (tm.changed ? ' onemap-zone-changed' : ''));
       box.style.setProperty('--zone-color', z.color);
 
       const head = el('div', '', 'ug-zone-head');
@@ -1670,6 +1730,12 @@
         newTag.style.verticalAlign = 'middle';
         titleEl.append(newTag);
       }
+      if (tm.changed) {
+        const chTag = el('span', `🔄 ${tm.changed}`, 'dp-tag dp-shiny');
+        chTag.style.marginLeft = '8px';
+        chTag.style.verticalAlign = 'middle';
+        titleEl.append(chTag);
+      }
       titleWrap.append(titleEl);
       const foeRow = el('div', '', 'types-row');
       foeRow.style.marginTop = '6px';
@@ -1679,73 +1745,71 @@
       box.append(head);
 
       const teamList = el('div', '', 'onemap-team-list');
-      for (const tm of z.teams) {
-        const row = el('div', '', 'onemap-team-card');
-        const top = el('div', '', 'onemap-team-top');
-        const metaParts = [`预期 ${tm.fl} 层`];
-        if (tm.range) metaParts.push(`区间 ${tm.range}`);
-        if (tm.guardLoss) metaParts.push(`守卫败 ${tm.guardLoss}`);
-        if (tm.dur) metaParts.push(`单趟 ${tm.dur}`);
-        top.append(
-          el('span', `推荐队伍 ${tm.no}`, 'onemap-team-no'),
-          el('span', metaParts.join(' · '), 'onemap-team-fl')
-        );
+      const row = el('div', '', 'onemap-team-card');
+      const top = el('div', '', 'onemap-team-top');
+      const metaParts = [`预期 ${tm.fl} 层`];
+      if (tm.range) metaParts.push(`区间 ${tm.range}`);
+      if (tm.guardLoss) metaParts.push(`守卫败 ${tm.guardLoss}`);
+      if (tm.dur) metaParts.push(`单趟 ${tm.dur}`);
+      top.append(
+        el('span', `推荐队伍 ${idx + 1}`, 'onemap-team-no'),
+        el('span', metaParts.join(' · '), 'onemap-team-fl')
+      );
 
-        const memGrid = el('div', '', 'onemap-members-grid');
-        for (const m of tm.members) {
-          const p = pokemonById.get(m.id);
-          if (!p) continue;
-          const cell = el('div', '', 'onemap-member-cell');
-          const mainBtn = el('button', '', 'onemap-member-btn');
-          mainBtn.type = 'button';
-          mainBtn.onclick = () => openProfile(p.id, zoneIndexMap[z.key] ?? null);
-          mainBtn.append(
-            createSprite(p.id, 'sm'),
-            (() => {
-              const info = el('div', '', 'onemap-member-info');
-              const nm = el('strong', `${p.name}${m.shiny ? ' ✨' : ''}`);
-              const tagRow = el('div', '', 'pill-group');
-              tagRow.style.gap = '4px';
-              tagRow.append(el('span', m.shiny ? '★ 闪光★5' : '普通★5', 'dp-tag ' + (m.shiny ? 'dp-shiny' : '')));
-              if (m.taste) {
-                const tTag = el('span', m.taste === 'atk' ? '红·攻' : '蓝·特攻', 'dp-tag');
-                tTag.style.color = m.taste === 'atk' ? 'var(--rose)' : 'var(--primary)';
-                tagRow.append(tTag);
-              }
-              if (m.borrow) {
-                tagRow.append(el('span', '🤝 必借好友', 'dp-tag dp-mega'));
-              } else if (m.borrowOpt) {
-                tagRow.append(el('span', '🤝 可借+15%碎片', 'dp-tag'));
-              }
-              info.append(nm, tagRow);
-              return info;
-            })()
-          );
-          cell.append(mainBtn);
-
-          if (m.alt) {
-            const ap = pokemonById.get(m.alt.id);
-            if (ap) {
-              const altBtn = el('button', '', 'onemap-alt-btn');
-              altBtn.type = 'button';
-              altBtn.onclick = () => openProfile(ap.id, zoneIndexMap[z.key] ?? null);
-              altBtn.append(
-                el('span', `${altLabel[m.alt.kind] || '替代'}${m.alt.diff ? ` (${m.alt.diff})` : ''}`, 'onemap-alt-kind ' + m.alt.kind),
-                el('span', `${ap.name}${m.alt.shiny ? ' ✨' : '（普通）'}`)
-              );
-              cell.append(altBtn);
+      const memGrid = el('div', '', 'onemap-members-grid');
+      for (const m of tm.members) {
+        const p = pokemonById.get(m.id);
+        if (!p) continue;
+        const cell = el('div', '', 'onemap-member-cell');
+        const mainBtn = el('button', '', 'onemap-member-btn');
+        mainBtn.type = 'button';
+        mainBtn.onclick = () => openProfile(p.id, zoneIndexMap[z.key] ?? null);
+        mainBtn.append(
+          createSprite(p.id, 'sm'),
+          (() => {
+            const info = el('div', '', 'onemap-member-info');
+            const nm = el('strong', `${p.name}${m.shiny ? ' ✨' : ''}`);
+            const tagRow = el('div', '', 'pill-group');
+            tagRow.style.gap = '4px';
+            tagRow.append(el('span', m.shiny ? '★ 闪光★5' : '普通★5', 'dp-tag ' + (m.shiny ? 'dp-shiny' : '')));
+            if (m.taste) {
+              const tTag = el('span', m.taste === 'atk' ? '红·攻' : '蓝·特攻', 'dp-tag');
+              tTag.style.color = m.taste === 'atk' ? 'var(--rose)' : 'var(--primary)';
+              tagRow.append(tTag);
             }
-          }
-          memGrid.append(cell);
-        }
+            if (m.borrow) {
+              tagRow.append(el('span', '🤝 必借好友', 'dp-tag dp-mega'));
+            } else if (m.borrowOpt && !preset.stripBorrowOpt) {
+              tagRow.append(el('span', '🤝 可借+15%碎片', 'dp-tag'));
+            }
+            info.append(nm, tagRow);
+            return info;
+          })()
+        );
+        cell.append(mainBtn);
 
-        row.append(top, memGrid);
-        if (tm.note) row.append(el('div', tm.note, 'onemap-team-note'));
-        teamList.append(row);
+        if (m.alt) {
+          const ap = pokemonById.get(m.alt.id);
+          if (ap) {
+            const altBtn = el('button', '', 'onemap-alt-btn');
+            altBtn.type = 'button';
+            altBtn.onclick = () => openProfile(ap.id, zoneIndexMap[z.key] ?? null);
+            altBtn.append(
+              el('span', `${altLabel[m.alt.kind] || '替代'}${m.alt.diff ? ` (${m.alt.diff})` : ''}`, 'onemap-alt-kind ' + m.alt.kind),
+              el('span', `${ap.name}${m.alt.shiny ? ' ✨' : '（普通）'}`)
+            );
+            cell.append(altBtn);
+          }
+        }
+        memGrid.append(cell);
       }
+
+      row.append(top, memGrid);
+      if (tm.note) row.append(el('div', tm.note, 'onemap-team-note'));
+      teamList.append(row);
       box.append(teamList);
       wrap.append(box);
-    }
+    });
   }
 
   function initUndergroundStartFaq() {

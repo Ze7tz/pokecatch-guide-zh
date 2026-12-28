@@ -2255,6 +2255,59 @@ button.tc-pill:hover { transform: translateY(-1px); filter: brightness(1.06); }
   padding: 6px 10px;
   border-radius: 0 6px 6px 0;
 }
+.onemap-bench-selectable {
+  cursor: pointer;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+.onemap-bench-selectable:hover {
+  background: var(--bg-card-hover);
+}
+.onemap-bench-selectable.is-active {
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.onemap-bench-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.onemap-row-btn {
+  appearance: none;
+  border: 1px solid var(--primary);
+  background: var(--bg-surface);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.onemap-bench-selectable:hover .onemap-row-btn,
+.onemap-row-btn.active {
+  background: var(--primary);
+  color: #fff;
+}
+.onemap-ref-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.onemap-preset-card {
+  padding: 12px 16px;
+}
+.onemap-zone-changed {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+}
 
 /* ==================== v0.6.0 超级进化 / 阿尔宙斯 / 异色图鉴面板 ==================== */
 .shinydex-panel {

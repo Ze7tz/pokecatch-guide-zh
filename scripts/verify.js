@@ -83,6 +83,22 @@ for (const z of g.undergroundOneMap.zones) {
     }
   }
 }
+for (const [pk, pr] of Object.entries(g.undergroundOneMap.presets || {})) {
+  const owned = new Set();
+  for (const z of g.undergroundOneMap.zones) {
+    const tm = pr.overrides?.[z.key] ? { ...z.teams[0], ...pr.overrides[z.key] } : z.teams[0];
+    let megas = 0, borrows = 0;
+    for (const m of tm.members) {
+      assertDexId(m.id, `undergroundOneMap.presets.${pk}.${z.key}`);
+      if (m.alt) assertDexId(m.alt.id, `undergroundOneMap.presets.${pk}.alt.${z.key}`);
+      if (dexMap.get(m.id)[14]) megas++;
+      if (m.borrow) { borrows++; continue; }
+      if (owned.has(m.id)) throw new Error(`Duplicate owned Pokémon #${m.id} in preset ${pk} (${z.key})`);
+      owned.add(m.id);
+    }
+    if (megas > 1 || borrows > 1) throw new Error(`Illegal mega/borrow count in preset ${pk} (${z.key})`);
+  }
+}
 for (const st of g.megaStoneFinder.story) for (const id of st.ids) assertDexId(id, 'megaStoneFinder.story');
 for (const arr of [g.megaStoneFinder.wildDrops, g.megaStoneFinder.raids, g.megaStoneFinder.mapSpots, g.megaStoneFinder.goalsAndOther, g.megaStoneFinder.azIndex]) {
   for (const it of arr) assertDexId(it.id, 'megaStoneFinder');

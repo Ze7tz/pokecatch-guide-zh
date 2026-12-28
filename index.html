@@ -16,7 +16,7 @@
         <div class="brand-logo" aria-hidden="true">💎</div>
         <div>
           PokéCatch 简体中文攻略站
-          <span class="brand-sub">v0.6.332 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
+          <span class="brand-sub">v0.6.35 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -867,7 +867,7 @@
     <section id="tab-farming" class="tab-panel">
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
-          <button type="button" class="btn compact active" data-farm-sub="loops">💰 挂机刷取排行（v0.6.2 · 77 循环）</button>
+          <button type="button" class="btn compact active" data-farm-sub="loops">💰 挂机刷取排行（v0.6.35 实机重算 · 77 循环）</button>
           <button type="button" class="btn compact" data-farm-sub="rankCandy">🍬 升阶吃糖策略（大糖 vs 神奇糖果 · 12/18）</button>
           <button type="button" class="btn compact" id="farm-btn-jump-candy">🏭 前往糖果工厂 6 人配队 →</button>
         </div>
@@ -880,8 +880,9 @@
             <h1>💰 自动重放挂机刷取攻略 <span class="version-pill" id="farm-ver"></span></h1>
             <p class="hero-desc" id="farm-sub"></p>
           </div>
-          <button type="button" class="btn primary compact" data-lightbox="farming">🖼️ 查看高清原图</button>
+          <button type="button" class="btn primary compact" data-lightbox="farming">🖼️ 查看 v0.6.2 历史原图</button>
         </div>
+        <div class="callout" id="farm-fix-banner" style="margin-top:12px;"></div>
       </div>
 
       <div class="goals-grid" id="farm-goals"></div>
@@ -913,14 +914,20 @@
       <div class="card">
         <div class="section-head">
           <div>
-            <h2>📊 Top 16 挂机循环每小时收益排行</h2>
-            <p class="section-sub">★ 表示上方目标推荐项 · 经验按「1 主力带 5 练级」计算</p>
+            <h2>📊 Top 18 挂机循环每小时收益排行</h2>
+            <p class="section-sub" id="farm-loops-sub">★ 表示上方目标推荐项 · 经验按「1 满配帝牙卢卡带 5 练级」实测</p>
           </div>
-          <div class="pill-group">
-            <button type="button" class="btn compact active" data-farm-sort="default">原图顺序</button>
-            <button type="button" class="btn compact" data-farm-sort="money">按金钱降序</button>
-            <button type="button" class="btn compact" data-farm-sort="xp">按总经验降序</button>
-            <button type="button" class="btn compact" data-farm-sort="candy">按糖果经验降序</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div class="pill-group" role="group" aria-label="挂机模式切换">
+              <button type="button" class="btn compact active" data-farm-mode="online">🌐 在线 4× 挂机</button>
+              <button type="button" class="btn compact" data-farm-mode="offline">🌙 离线 8h 挂机</button>
+            </div>
+            <div class="pill-group" role="group" aria-label="排序方式">
+              <button type="button" class="btn compact active" data-farm-sort="default">综合顺序</button>
+              <button type="button" class="btn compact" data-farm-sort="money">按金钱降序</button>
+              <button type="button" class="btn compact" data-farm-sort="xp">按总经验降序</button>
+              <button type="button" class="btn compact" data-farm-sort="candy">按糖果经验降序</button>
+            </div>
           </div>
         </div>
         <div class="data-table-wrap">
@@ -1520,10 +1527,10 @@
   <script src="js/data-dex.js?v=0.6.332"></script>
   <script src="js/data-weights.js?v=0.6.332"></script>
   <script src="js/data-engine.js?v=0.6.35"></script>
-  <script src="js/data-guides.js?v=0.6.35d"></script>
+  <script src="js/data-guides.js?v=0.6.35e"></script>
   <script src="js/data-story.js?v=0.6.342"></script>
   <script src="js/scoring.js?v=0.6.35"></script>
-  <script src="js/app.js?v=0.6.35d"></script>
+  <script src="js/app.js?v=0.6.35e"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
   <script src="js/box-dispatch.js?v=0.6.35"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>

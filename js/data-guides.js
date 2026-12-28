@@ -762,89 +762,97 @@ window.PC_GUIDES = {
     ]
   },
 
-  // 4. 自动重放挂机刷取攻略 (farming-guide-v062.png · v0.6.2)
+  // 4. 自动重放挂机刷取攻略（v0.6.35 本体引擎实测重算 · 在线 4× & 离线 8h 双模式）
   farmingGuide: {
-    version: 'v0.6.2 (build 04653a29e3)',
-    date: '2026-12-09',
-    author: '@destryyy',
+    version: 'v0.6.35 实机引擎重算（全 77 循环）',
+    date: '2026-12-28',
+    author: '本站基于 v0.6.35 战斗引擎实测',
     image: 'assets/farming-guide-v062.png',
-    subtitle: '选定目标、开启自动循环挂机 · 全游戏 77 个章节/联盟模拟每小时收益（v0.6.23 起 8 小时离线挂机全额保留经验与道具并按 ×3 速结算）',
+    subtitle: '已按 v0.6.35 最新源码重跑全游戏 77 个循环（在线 4× 挂机 & 离线 8 小时双模式）——联盟训练家重复对战经验 Bug 修复后，六大联盟经验大幅回落，常规顶级章节全面上位！',
+    fixBanner: '🔧 关键版本变动（v0.6.35 源码实证）：作者已修复「训练家重复对战与首次战胜经验相同」的 Bug（仅未通关该地区时联盟训练家享 2.0×–2.4× 经验，通关后重刷统一回落至 1.0×，联盟重刷赏金同步归位）。关都联盟战斗经验从旧版 73M/h 暴跌至 36.0M/h，卡洛斯联盟产钱从 ₱790K/h 回归 ₱507K/h！同时实测发现「离线 8 小时」有两大隐藏机制：① 野生捕获额外扣 +3.36s/次；② 自动跳过馆主与四天王/冠军，导致离线与在线排行显著不同（下方 Top 18 表支持一键切换对比）。',
     goals: [
       {
         want: '刷金钱',
         icon: '💰',
         accent: '#facc15',
-        pick: '联盟之后（After the League）',
-        badges: ['₱1.15M / 小时', '137 秒/圈 · 稳赢每圈'],
-        desc: '毕业队挂机每小时产钱最高的循环。带一套能速推的队伍：单圈越快，赚得越多。',
-        runnersUp: '备选：闪焰队（Team Flare）₱1.11M/h、传说徽章（Legend Badge）₱980K/h。'
+        pick: '闪焰队（Team Flare · 卡洛斯）',
+        badges: ['在线 ₱1.09M / h', '离线 ₱1.07M / h', '112 秒/圈 · 稳赢'],
+        desc: '在线与离线双料产钱冠军！全章几乎都是高额训练家战且野生遇敌极少，既不吃离线捕获耗时惩罚，单圈周转也极快。',
+        runnersUp: '在线备选：白银山 ₱1.02M/h（97s/圈）、传说徽章 ₱996K/h、联盟之后 ₱981K/h；离线备选：银河队总部 ₱1.04M/h（离线自动跳过赤日周转暴涨！）、关都冠军之路 ₱847K/h。'
       },
       {
-        want: '全队战斗经验',
+        want: '全队总经验（战斗 + 糖果）',
         icon: '⚡',
         accent: '#34d399',
-        pick: '关都联盟（Kanto League，整轮联盟循环）',
-        badges: ['73M 战斗经验 / 小时'],
-        desc: '每次获胜全队 6 只都能拿到经验，即使不出场也有！前排放 1 只单刷主力（如帝牙卢卡），后排带 5 只吃经验升级。',
-        runnersUp: '备选：城都联盟 71M/h、合众联盟 66M/h（卡洛斯联盟 v0.6.2 经验已翻倍至 64M/h，且附带 ₱790K/h！）。'
+        pick: '巨人洞窟（Giant Chasm · 合众）',
+        badges: ['在线 46.4M / h（焰白带队 51.1M）', '离线 38.4M / h', '买糖高达 50.8M / h'],
+        desc: '联盟经验 Bug 修复后，巨人洞窟凭借「32.1M 战斗 + 14.3M 糖果（3 座城镇满触发）」一举登顶在线与离线双料总经验冠军！前排放 1 只满配单刷主力（焰白酋雷姆比帝牙卢卡更快），后排带 5 只吃经验。',
+        runnersUp: '在线备选：严酷山 41.8M/h（焰白 44.3M）、联盟之后 40.6M/h。若「只挂纯战斗经验不喂糖」：在线选卡洛斯联盟 38.7M/h 或城都联盟 38.3M/h（焰白 39.1M），离线选城都/神奥联盟 38.1–38.3M/h。'
       },
       {
         want: '金钱 + 经验 + 糖果三修',
         icon: '✨',
         accent: '#c084fc',
-        pick: '巨人洞窟（Giant Chasm）',
-        badges: ['₱740K / h', '33M 战斗经验', '+ 22M 糖果经验 / h'],
-        desc: '三项资源综合收益最高的均衡点（按每项相对各自单项冠军的比例综合评定）。',
-        runnersUp: '备选：严酷山（Stark Mountain）、关都冠军之路（Kanto Victory Road）。'
+        pick: '巨人洞窟（Giant Chasm · 合众）',
+        badges: ['₱927K / h', '32.1M 战斗经验', '+ 14.3M 糖果经验 / h'],
+        desc: '三项资源综合得分断层第一：总经验第一、糖果经验第一、产钱也高达 ₱927K/h（毕业队 131s/圈时糖果期望更可达 16.3M/h），是当前版本最无脑的万能挂机点。',
+        runnersUp: '备选：严酷山（₱942K + 36.7M 战斗 + 5.2M 糖果）、联盟之后（₱981K + 35.6M 战斗 + 5.0M 糖果）、白银山（₱1.02M + 32.8M 战斗 + 4.1M 糖果）。'
       },
       {
         want: '刷经验糖果',
         icon: '🍬',
         accent: '#38bdf8',
-        pick: '巨人洞窟（Giant Chasm）',
-        badges: ['22M 糖果经验 / h', '33M 战斗经验 / h'],
-        desc: '掉落经验糖果折算总经验最高的循环，同时附带高额战斗经验与不俗金钱。',
-        runnersUp: '备选：关都冠军之路 17M/h、严酷山 13M/h。糖果掉落存在随机波动，各次挂机略有浮动。'
+        pick: '巨人洞窟（Giant Chasm · 合众）',
+        badges: ['练级队 14.3M / h', '速推队 16.3M / h', '离线 14.4M / h'],
+        desc: '全游戏唯一单圈坐拥 3 座独立城镇事件（双龙市 / 涟漪镇 / 笼目镇）且单圈 >120 秒完美避开 2 分钟城镇冷却（minMs=120s）的终局循环，糖果产出近乎断层领先其他章节 3 倍！',
+        runnersUp: '备选：神奥冠军之路 5.8M/h、严酷山 5.2M/h、联盟之后 5.0M/h、关都冠军之路 5.0M/h（注：单圈 <120 秒的冠军之路每 2 圈才触发 1 次城镇事件，收益减半）。'
       }
     ],
     comparison: {
-      title: '巨人洞窟 vs 严酷山 深度对比',
-      note: '刷金钱与战斗经验选严酷山 · 刷糖果经验选巨人洞窟',
+      title: '四大后期全能循环深度对比（v0.6.35 在线 4× 实测）',
+      note: '总经验与糖果无悬念选巨人洞窟 · 纯战斗经验选严酷山 · 兼顾离线与高产钱选联盟之后 · 在线极速产钱选白银山',
       rows: [
-        { name: '巨人洞窟（Giant Chasm）', money: '₱740K', moneyWin: false, battleXp: '33M', battleWin: false, candyXp: '22M', candyWin: true, lap: '139 秒' },
-        { name: '严酷山（Stark Mountain）', money: '₱870K', moneyWin: true, battleXp: '40M', battleWin: true, candyXp: '13M', candyWin: false, lap: '147 秒' }
+        { name: '巨人洞窟（Giant Chasm）', money: '₱927K', moneyWin: false, battleXp: '32.1M', battleWin: false, candyXp: '14.3M', candyWin: true, totalXp: '46.4M', totalWin: true, offTotalXp: '38.4M', lap: '131s（带练 173s）' },
+        { name: '严酷山（Stark Mountain）', money: '₱942K', moneyWin: false, battleXp: '36.7M', battleWin: true, candyXp: '5.2M', candyWin: false, totalXp: '41.8M', totalWin: false, offTotalXp: '29.4M', lap: '135s（带练 159s）' },
+        { name: '联盟之后（After the League）', money: '₱981K', moneyWin: false, battleXp: '35.6M', battleWin: false, candyXp: '5.0M', candyWin: false, totalXp: '40.6M', totalWin: false, offTotalXp: '34.7M', lap: '130s（带练 163s）' },
+        { name: '白银山（Mt. Silver）', money: '₱1.02M', moneyWin: true, battleXp: '32.8M', battleWin: false, candyXp: '4.1M', candyWin: false, totalXp: '36.9M', totalWin: false, offTotalXp: '26.8M', lap: '97s（带练 114s）' }
       ]
     },
     candyBuyTable: {
-      title: '把刷到的钱全部买大号经验糖果划得来吗？',
-      note: '大号经验糖果（Exp. Candy Big）：600K 经验 / ₱96K（每 ₱1 约换 6.3 经验，各地区同价）。表中金钱为练级队自身产出；拿钱买糖每小时仅多出 2.8M–4.9M 经验，因此关都联盟依然稳居第一（卡洛斯联盟凭 ₱780K/h 高额产钱升至第 4！）。',
+      title: '把刷到的钱全部买大号经验糖果划得来吗？（v0.6.35 全景对比）',
+      note: '大号经验糖果（Exp. Candy Big）：600K 经验 / ₱96K（每 ₱1 换 6.25 经验，各地区同价）。表中金钱为「1 满配帝牙卢卡 + 5 练级位」自身产出；修完联盟重复经验 Bug 后，四大常规后期章节把钱买糖后全面碾压所有六大联盟！',
       rows: [
-        { name: '关都联盟（Kanto League）', battleXp: '73M', candyDrops: '—', money: '₱450K', bought: '+ 2.8M', total: '75.5M', top: true },
-        { name: '城都联盟（Johto League）', battleXp: '71M', candyDrops: '—', money: '₱460K', bought: '+ 2.9M', total: '73.8M' },
-        { name: '合众联盟（Unova League）', battleXp: '66M', candyDrops: '—', money: '₱460K', bought: '+ 2.9M', total: '68.5M' },
-        { name: '卡洛斯联盟（Kalos League）', battleXp: '64M', candyDrops: '—', money: '₱780K', bought: '+ 4.9M', total: '68.4M' },
-        { name: '丰缘联盟（Hoenn League）', battleXp: '64M', candyDrops: '—', money: '₱450K', bought: '+ 2.8M', total: '66.7M' }
+        { name: '巨人洞窟（Giant Chasm）', battleXp: '32.1M', candyDrops: '14.3M', money: '₱710K', bought: '+ 4.4M', total: '50.8M', offTotal: '42.2M', top: true },
+        { name: '严酷山（Stark Mountain）', battleXp: '36.7M', candyDrops: '5.2M', money: '₱802K', bought: '+ 5.0M', total: '46.9M', offTotal: '33.4M' },
+        { name: '联盟之后（After the League）', battleXp: '35.6M', candyDrops: '5.0M', money: '₱787K', bought: '+ 4.9M', total: '45.5M', offTotal: '38.9M' },
+        { name: '白银山（Mt. Silver）', battleXp: '32.8M', candyDrops: '4.1M', money: '₱864K', bought: '+ 5.4M', total: '42.3M', offTotal: '29.9M' },
+        { name: '卡洛斯联盟（Kalos League）', battleXp: '38.7M', candyDrops: '—', money: '₱458K', bought: '+ 2.9M', total: '41.6M', offTotal: '40.8M' },
+        { name: '城都联盟（Johto League）', battleXp: '38.3M', candyDrops: '—', money: '₱437K', bought: '+ 2.7M', total: '41.0M', offTotal: '42.0M' },
+        { name: '合众联盟（Unova League）', battleXp: '37.7M', candyDrops: '—', money: '₱439K', bought: '+ 2.7M', total: '40.5M', offTotal: '40.7M' },
+        { name: '关都联盟（Kanto League）', battleXp: '36.0M', candyDrops: '—', money: '₱419K', bought: '+ 2.6M', total: '38.6M', offTotal: '40.8M' }
       ]
     },
     topLoops: [
-      { name: '巨人洞窟', en: 'Giant Chasm', picked: true, moneyK: 740, battleXpM: 33, candyXpM: 22, totalXpM: 55 },
-      { name: '严酷山', en: 'Stark Mountain', picked: false, moneyK: 870, battleXpM: 40, candyXpM: 13, totalXpM: 53 },
-      { name: '关都冠军之路', en: 'Kanto Victory Road', picked: false, moneyK: 910, battleXpM: 24, candyXpM: 17, totalXpM: 41 },
-      { name: '联盟之后', en: 'After the League', picked: true, moneyK: 1150, battleXpM: 40, candyXpM: 4, totalXpM: 44 },
-      { name: '卡洛斯联盟', en: 'Kalos League', picked: false, moneyK: 790, battleXpM: 64, candyXpM: 0, totalXpM: 64 },
-      { name: '银河队总部', en: 'Galactic HQ', picked: false, moneyK: 930, battleXpM: 13, candyXpM: 10, totalXpM: 23 },
-      { name: '白银山', en: 'Mt. Silver', picked: false, moneyK: 910, battleXpM: 34, candyXpM: 4, totalXpM: 38 },
-      { name: '闪焰队', en: 'Team Flare', picked: false, moneyK: 1110, battleXpM: 15, candyXpM: 5, totalXpM: 20 },
-      { name: '关都联盟', en: 'Kanto League', picked: true, moneyK: 460, battleXpM: 73, candyXpM: 0, totalXpM: 73 },
-      { name: '城都联盟', en: 'Johto League', picked: false, moneyK: 460, battleXpM: 71, candyXpM: 0, totalXpM: 71 },
-      { name: '合众联盟', en: 'Unova League', picked: false, moneyK: 470, battleXpM: 66, candyXpM: 0, totalXpM: 66 },
-      { name: '卡洛斯冠军之路', en: 'Kalos Victory Road', picked: false, moneyK: 790, battleXpM: 21, candyXpM: 7, totalXpM: 28 },
-      { name: '神奥联盟', en: 'Sinnoh League', picked: false, moneyK: 470, battleXpM: 63, candyXpM: 0, totalXpM: 63 },
-      { name: '丰缘联盟', en: 'Hoenn League', picked: false, moneyK: 450, battleXpM: 64, candyXpM: 0, totalXpM: 64 },
-      { name: '灯塔徽章', en: 'Beacon Badge', picked: false, moneyK: 870, battleXpM: 16, candyXpM: 7, totalXpM: 23 },
-      { name: '冰山徽章', en: 'Iceberg Badge', picked: false, moneyK: 870, battleXpM: 17, candyXpM: 6, totalXpM: 23 }
+      { name: '巨人洞窟', en: 'Giant Chasm', picked: true, moneyK: 927, battleXpM: 32.1, candyXpM: 14.3, totalXpM: 46.4, offMoneyK: 672, offBattleXpM: 24.0, offCandyXpM: 14.4, offTotalXpM: 38.4 },
+      { name: '严酷山', en: 'Stark Mountain', picked: false, moneyK: 942, battleXpM: 36.7, candyXpM: 5.2, totalXpM: 41.8, offMoneyK: 705, offBattleXpM: 26.2, offCandyXpM: 3.2, offTotalXpM: 29.4 },
+      { name: '联盟之后', en: 'After the League', picked: false, moneyK: 981, battleXpM: 35.6, candyXpM: 5.0, totalXpM: 40.6, offMoneyK: 789, offBattleXpM: 30.3, offCandyXpM: 4.4, offTotalXpM: 34.7 },
+      { name: '白银山', en: 'Mt. Silver', picked: false, moneyK: 1016, battleXpM: 32.8, candyXpM: 4.1, totalXpM: 36.9, offMoneyK: 523, offBattleXpM: 20.9, offCandyXpM: 5.9, offTotalXpM: 26.8 },
+      { name: '闪焰队', en: 'Team Flare', picked: true, moneyK: 1090, battleXpM: 15.2, candyXpM: 2.3, totalXpM: 17.5, offMoneyK: 1073, offBattleXpM: 15.8, offCandyXpM: 2.2, offTotalXpM: 18.1 },
+      { name: '银河队总部', en: 'Galactic HQ', picked: false, moneyK: 902, battleXpM: 13.0, candyXpM: 1.2, totalXpM: 14.2, offMoneyK: 1037, offBattleXpM: 14.2, offCandyXpM: 1.8, offTotalXpM: 16.0 },
+      { name: '传说徽章', en: 'Legend Badge', picked: false, moneyK: 996, battleXpM: 16.4, candyXpM: 1.1, totalXpM: 17.6, offMoneyK: 820, offBattleXpM: 13.0, offCandyXpM: 1.0, offTotalXpM: 14.0 },
+      { name: '关都冠军之路', en: 'Kanto Victory Road', picked: false, moneyK: 943, battleXpM: 23.1, candyXpM: 5.0, totalXpM: 28.1, offMoneyK: 847, offBattleXpM: 17.6, offCandyXpM: 4.5, offTotalXpM: 22.1 },
+      { name: '卡洛斯联盟', en: 'Kalos League', picked: false, moneyK: 507, battleXpM: 38.7, candyXpM: 0, totalXpM: 38.7, offMoneyK: 682, offBattleXpM: 37.0, offCandyXpM: 0, offTotalXpM: 37.0 },
+      { name: '城都联盟', en: 'Johto League', picked: false, moneyK: 477, battleXpM: 38.3, candyXpM: 0, totalXpM: 38.3, offMoneyK: 669, offBattleXpM: 38.3, offCandyXpM: 0, offTotalXpM: 38.3 },
+      { name: '合众联盟', en: 'Unova League', picked: false, moneyK: 524, battleXpM: 37.7, candyXpM: 0, totalXpM: 37.7, offMoneyK: 695, offBattleXpM: 37.1, offCandyXpM: 0, offTotalXpM: 37.1 },
+      { name: '丰缘联盟', en: 'Hoenn League', picked: false, moneyK: 472, battleXpM: 37.6, candyXpM: 0, totalXpM: 37.6, offMoneyK: 671, offBattleXpM: 36.9, offCandyXpM: 0, offTotalXpM: 36.9 },
+      { name: '神奥联盟', en: 'Sinnoh League', picked: false, moneyK: 487, battleXpM: 37.4, candyXpM: 0, totalXpM: 37.4, offMoneyK: 664, offBattleXpM: 38.1, offCandyXpM: 0, offTotalXpM: 38.1 },
+      { name: '关都联盟', en: 'Kanto League', picked: false, moneyK: 466, battleXpM: 36.0, candyXpM: 0, totalXpM: 36.0, offMoneyK: 672, offBattleXpM: 37.0, offCandyXpM: 0, offTotalXpM: 37.0 },
+      { name: '神奥冠军之路', en: 'Sinnoh Victory Road', picked: false, moneyK: 665, battleXpM: 22.5, candyXpM: 5.8, totalXpM: 28.3, offMoneyK: 498, offBattleXpM: 13.6, offCandyXpM: 4.8, offTotalXpM: 18.5 },
+      { name: '城都冠军之路', en: 'Johto Victory Road', picked: false, moneyK: 768, battleXpM: 23.1, candyXpM: 5.0, totalXpM: 28.1, offMoneyK: 606, offBattleXpM: 14.7, offCandyXpM: 4.1, offTotalXpM: 18.8 },
+      { name: '卡洛斯冠军之路', en: 'Kalos Victory Road', picked: false, moneyK: 870, battleXpM: 20.4, candyXpM: 4.5, totalXpM: 25.0, offMoneyK: 573, offBattleXpM: 14.3, offCandyXpM: 5.3, offTotalXpM: 19.6 },
+      { name: '冰山徽章', en: 'Iceberg Badge', picked: false, moneyK: 859, battleXpM: 18.1, candyXpM: 2.2, totalXpM: 20.4, offMoneyK: 632, offBattleXpM: 12.0, offCandyXpM: 1.9, offTotalXpM: 13.9 }
     ],
-    footnote: '使用游戏内置战斗引擎（v0.6.2 · 04653a29e3）模拟全游戏 77 个循环（含卡洛斯全部章节与双倍经验联盟），每队模拟 10 圈。金钱收益取 3 套毕业队中的最高值；经验测试阵容为：100 级 ★5 帝牙卢卡打头阵，后排带 5 只 40–70 级待练级宝可梦。v0.6.23 新增：最多 8 小时离线挂机按 ×3 全速结算且全额保留经验与道具。'
+    footnote: '基于游戏本体 v0.6.35 真实战斗引擎全量跑测 77 个循环，并对前 25 核心循环高精度复验（在线 4× 速度按实机 1.12s/步各跑 30–40 圈，糖果期望按源码 townOdds() + 120s 冷却精确解析消除随机噪声；离线模式直接调用本体 Adventure.offline() 跑满 16 小时取均值）。金钱取 3 套满配毕业队（Lv.100 ★5 异色+20% 最佳口味）最高值；经验按「1 只 Lv.100 ★5 异色帝牙卢卡打头阵 + 5 只待练级宝可梦（不含搭档与凰梨果加成）」实测（注：换用满配焰白酋雷姆单带时，巨人洞窟在线总经验可达 51.1M/h、严酷山可达 44.3M/h）。右上角原图保留 v0.6.2 历史版本供对照。'
   },
 
   // 5. 树果刷取攻略 (berry-guide-v060.png · v0.6.01)

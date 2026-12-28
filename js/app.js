@@ -88,6 +88,7 @@
   let profileId = null;
   let profileZoneIndex = null;
   let farmSort = 'default';
+  let farmMode = 'online';
   let berrySort = 'total';
   let ugFilter = 'all';
   let ugMode = 'rank5';
@@ -1987,6 +1988,7 @@
     const data = guides.farmingGuide;
     $('farm-ver').textContent = `${data.version} · ${data.date}`;
     $('farm-sub').textContent = data.subtitle;
+    $('farm-fix-banner').textContent = data.fixBanner || '';
     $('farm-footnote').textContent = data.footnote;
 
     const gWrap = $('farm-goals');
@@ -2008,13 +2010,15 @@
     $('farm-cmp-title').textContent = data.comparison.title;
     $('farm-cmp-note').textContent = data.comparison.note;
     $('farm-cmp-table').innerHTML = `
-      <thead><tr><th>挂机循环</th><th>金钱 / 小时</th><th>战斗经验 / 小时</th><th>糖果经验 / 小时</th><th>单圈耗时</th></tr></thead>
+      <thead><tr><th>挂机循环</th><th>金钱 / h</th><th>战斗经验 / h</th><th>糖果经验 / h</th><th>在线总经验 / h</th><th>离线总经验 / h</th><th>单圈耗时</th></tr></thead>
       <tbody>${data.comparison.rows.map((r) => `
         <tr>
           <td><strong>${r.name}</strong></td>
           <td class="${r.moneyWin ? 'win-val' : ''}">${r.money}</td>
           <td class="${r.battleWin ? 'win-val' : ''}">${r.battleXp}</td>
           <td class="${r.candyWin ? 'win-val' : ''}">${r.candyXp}</td>
+          <td class="${r.totalWin ? 'win-val' : ''}"><strong>${r.totalXp}</strong></td>
+          <td>${r.offTotalXp}</td>
           <td>${r.lap}</td>
         </tr>`).join('')}
       </tbody>`;
@@ -2022,7 +2026,7 @@
     $('farm-candy-title').textContent = data.candyBuyTable.title;
     $('farm-candy-note').textContent = data.candyBuyTable.note;
     $('farm-candy-table').innerHTML = `
-      <thead><tr><th>联盟循环</th><th>战斗经验 / h</th><th>糖果掉落 / h</th><th>金钱 / h</th><th>买糖额外经验 / h</th><th>合计总经验 / h</th></tr></thead>
+      <thead><tr><th>挂机循环</th><th>战斗经验 / h</th><th>糖果掉落 / h</th><th>带练产钱 / h</th><th>买糖额外经验 / h</th><th>在线总计 / h</th><th>离线总计 / h</th></tr></thead>
       <tbody>${data.candyBuyTable.rows.map((r) => `
         <tr>
           <td><strong>${r.name}</strong></td>
@@ -2031,9 +2035,17 @@
           <td>${r.money}</td>
           <td>${r.bought}</td>
           <td class="${r.top ? 'win-val' : ''}"><strong>${r.total}</strong></td>
+          <td>${r.offTotal}</td>
         </tr>`).join('')}
       </tbody>`;
 
+    for (const btn of document.querySelectorAll('[data-farm-mode]')) {
+      btn.onclick = () => {
+        farmMode = btn.dataset.farmMode;
+        for (const b of document.querySelectorAll('[data-farm-mode]')) b.classList.toggle('active', b === btn);
+        renderFarmLoops();
+      };
+    }
     for (const btn of document.querySelectorAll('[data-farm-sort]')) {
       btn.onclick = () => {
         farmSort = btn.dataset.farmSort;
@@ -2169,21 +2181,33 @@
   }
 
   function renderFarmLoops() {
-    const rows = [...guides.farmingGuide.topLoops];
-    if (farmSort === 'money') rows.sort((a, b) => b.moneyK - a.moneyK);
-    else if (farmSort === 'xp') rows.sort((a, b) => b.totalXpM - a.totalXpM);
-    else if (farmSort === 'candy') rows.sort((a, b) => b.candyXpM - a.candyXpM);
+    const isOff = farmMode === 'offline';
+    $('farm-loops-sub').textContent = isOff
+      ? '🌙 当前：离线 8h 挂机实测（跳过馆主/四天王 · 野生捕获 +3.36s/次 · 联盟与闪焰队/银河队收益暴涨）'
+      : '🌐 当前：在线 4× 挂机实测（1.12s/步 · 含馆主/四天王 · ★ 表示核心目标推荐项 · 1 帝牙卢卡带 5 练级）';
 
-    const maxMoney = 1150;
-    const maxXp = 73;
+    const rows = guides.farmingGuide.topLoops.map((r) => ({
+      ...r,
+      m: isOff ? r.offMoneyK : r.moneyK,
+      bx: isOff ? r.offBattleXpM : r.battleXpM,
+      cx: isOff ? r.offCandyXpM : r.candyXpM,
+      tx: isOff ? r.offTotalXpM : r.totalXpM
+    }));
+    if (farmSort === 'money') rows.sort((a, b) => b.m - a.m);
+    else if (farmSort === 'xp') rows.sort((a, b) => b.tx - a.tx);
+    else if (farmSort === 'candy') rows.sort((a, b) => b.cx - a.cx);
+
+    const maxMoney = Math.max(...rows.map((r) => r.m), 1);
+    const maxXp = Math.max(...rows.map((r) => r.tx), 1);
     const formatMoneyK = (k) => k >= 1000
-      ? `₱${(k / 1000).toFixed(k % 100 === 0 ? 1 : 2)}M`
+      ? `₱${(k / 1000).toFixed(2)}M`
       : `₱${k}K`;
+    const fmtM = (v) => (v === 0 ? '0' : v.toFixed(1)) + 'M';
     $('farm-loops-table').innerHTML = `
       <thead>
         <tr>
           <th>循环名称</th>
-          <th class="bar-cell">金钱对比（毕业队）</th>
+          <th class="bar-cell">金钱对比（${isOff ? '离线 8h' : '毕业队在线 4×'}）</th>
           <th>金钱 / h</th>
           <th class="bar-cell">经验构成（绿=战斗 · 蓝=糖果）</th>
           <th>总经验 / h</th>
@@ -2193,16 +2217,16 @@
         <tr>
           <td><strong>${r.name}</strong>${r.picked ? ' <span class="star-leg">★</span>' : ''}<div style="font-size:0.72rem;color:var(--text-dim);">${r.en}</div></td>
           <td class="bar-cell">
-            <div class="bar-bg"><div class="bar-seg" style="width:${(r.moneyK / maxMoney * 100).toFixed(1)}%;background:#fbbf24;"></div></div>
+            <div class="bar-bg"><div class="bar-seg" style="width:${(r.m / maxMoney * 100).toFixed(1)}%;background:#fbbf24;"></div></div>
           </td>
-          <td><strong>${formatMoneyK(r.moneyK)}</strong></td>
+          <td><strong>${formatMoneyK(r.m)}</strong></td>
           <td class="bar-cell">
             <div class="bar-bg">
-              <div class="bar-seg" style="width:${(r.battleXpM / maxXp * 100).toFixed(1)}%;background:#34d399;"></div>
-              <div class="bar-seg" style="width:${(r.candyXpM / maxXp * 100).toFixed(1)}%;background:#60a5fa;"></div>
+              <div class="bar-seg" style="width:${(r.bx / maxXp * 100).toFixed(1)}%;background:#34d399;"></div>
+              <div class="bar-seg" style="width:${(r.cx / maxXp * 100).toFixed(1)}%;background:#60a5fa;"></div>
             </div>
           </td>
-          <td><strong>${r.totalXpM}M</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${r.battleXpM}M + ${r.candyXpM}M)</span></td>
+          <td><strong>${fmtM(r.tx)}</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${fmtM(r.bx)} + ${fmtM(r.cx)})</span></td>
         </tr>`).join('')}
       </tbody>`;
   }
@@ -2719,7 +2743,7 @@
     undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.35 实机 12 主题终局 10 队最优解）', src: guides.undergroundOneMap.image },
     undergroundStartFaq: { title: '地下探险起始层数选择指南（12/16 旧速度原图对照 · 页面数据已更新为 v0.6.35 新凿岩速度）', src: guides.undergroundStartFloorFaq.image },
     underground: { title: '地下探险六区模拟榜（v0.5.19 · Rank 0 历史榜）· 高清原图', src: guides.undergroundGuide.image },
-    farming: { title: '自动重放挂机刷取攻略（v0.6.2 · 77 循环）· 高清原图', src: guides.farmingGuide.image },
+    farming: { title: '自动重放挂机刷取攻略（v0.6.2 历史原图对照 · 页面数据已更新至 v0.6.35 实机实测）', src: guides.farmingGuide.image },
     rankUpCandy: { title: '升阶吃糖策略指南（大号经验糖果 vs 神奇糖果 · 12/18）· 高清原图', src: guides.rankUpCandyGuide.image },
     berry: { title: '树果刷取攻略（v0.6.01）· 高清原图', src: guides.berryGuide.image },
     tastes: { title: '能量方块与口味培养指南（v0.6.01 · 含多丽米亚造型）· 高清原图', src: guides.tastesGuide.image },

@@ -285,6 +285,10 @@ if (!blocRes.sim || blocRes.sim.members.length !== 10 || blocRes.sim.avgDmg <= 0
 console.log('Daily dispatch check: pc-box-1 OK | Candy(Normal):', candyRes.picks.map(p => p.unit.entry.name).join('+') + ' (~' + candyRes.sim.avg.toFixed(1) + 'F) | Bloc(卡比兽): ' + blocRes.sim.medStepLabel + ' (' + Math.round(blocRes.sim.avgDmg / 1e4) + '万)');
 
 // 7. Regression check: 🧭 Region Progression (data-story.js + story-guide.js)
+const storyRaw = fs.readFileSync(path.join(root, 'js/data-story.js'), 'utf8');
+if (/高级球|超级球/.test(storyRaw)) {
+  throw new Error('data-story.js must not reference non-existent 高级球/超级球 (PokéCatch uses 金色蔓莓果)');
+}
 const sd = sandbox.PC_STORY_DATA;
 if (!sd || !sd.regions) throw new Error('PC_STORY_DATA missing');
 for (const [rk, reg] of Object.entries(sd.regions)) {

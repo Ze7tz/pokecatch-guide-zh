@@ -1137,7 +1137,11 @@
         const choices = (g.byStarter?.[state.starterByRegion[state.region]]?.choices) || g.choices || [];
         if (choices.length) {
           const names = choices.map((id) => pokemonById.get(id)?.name || `#${id}`).join(' / ');
-          eventsHtml.push(`<div class="story-event-chip gift">🎁 <strong>免费赠送</strong>：${g.place}可领「${names}」${g.level ? `(Lv.${g.level})` : ''}</div>`);
+          if (g.postLeague) {
+            eventsHtml.push(`<div class="story-event-chip fossil">🏆 <strong>通关后回访赠宠</strong>：${g.place}可领「${names}」${g.level ? `(Lv.${g.level})` : ''}（${g.requireText || '需先通关联盟后回访触发'}）</div>`);
+          } else {
+            eventsHtml.push(`<div class="story-event-chip gift">🎁 <strong>免费赠送</strong>：${g.place}可领「${names}」${g.level ? `(Lv.${g.level})` : ''}</div>`);
+          }
         }
       }
       for (const eg of ch.eggs || []) {
@@ -1148,7 +1152,16 @@
       }
       for (const s of ch.statics || []) {
         const sp = pokemonById.get(s.id);
-        eventsHtml.push(`<div class="story-event-chip static">⭐ <strong>定点遇到</strong>：${s.place} 可直接抓「${sp?.name || '#' + s.id}」(Lv.${s.level})</div>`);
+        const sName = sp?.name || ('#' + s.id);
+        if (s.nocatch) {
+          eventsHtml.push(`<div class="story-event-chip fossil">⚡ <strong>剧情 Boss</strong>：${s.place} 迎战「${sName}」(Lv.${s.level}) — ${s.rewardText || '剧情挑战（不可捕获）'}</div>`);
+        } else if (s.quest) {
+          eventsHtml.push(`<div class="story-event-chip fossil">📜 <strong>任务解锁定点</strong>：${s.place}「${sName}」(Lv.${s.level}) — ${s.quest}</div>`);
+        } else if (s.cond) {
+          eventsHtml.push(`<div class="story-event-chip static">⭐ <strong>条件定点</strong>：${s.place} 可遇「${sName}」(Lv.${s.level})（${s.cond}）</div>`);
+        } else {
+          eventsHtml.push(`<div class="story-event-chip static">⭐ <strong>定点遇到</strong>：${s.place} 可直接遇「${sName}」(Lv.${s.level})</div>`);
+        }
       }
       for (const f of ch.finds || []) {
         eventsHtml.push(`<div class="story-event-chip item">🔍 <strong>必拿免费道具</strong>：${f.place} 拾取「${f.itemZh}」</div>`);

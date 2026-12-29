@@ -3669,6 +3669,66 @@ button.tc-pill:hover { transform: translateY(-1px); filter: brightness(1.06); }
   background: color-mix(in srgb, var(--emerald) 10%, var(--bg-card));
   color: var(--emerald);
 }
+.story-mon-moves {
+  font-size: 0.77rem;
+  color: var(--text-body);
+}
+.story-miss-stab {
+  color: var(--callout-warn-text);
+  font-weight: 700;
+}
+.story-mon-quadwarn {
+  font-size: 0.76rem;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--callout-warn-bg);
+  border: 1px solid var(--callout-warn-border);
+  color: var(--callout-warn-text);
+}
+.story-gauntlet-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--callout-info-bg);
+  border: 1px solid var(--callout-info-border);
+  color: var(--callout-info-text);
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.story-gauntlet-box.extreme {
+  background: var(--callout-warn-bg);
+  border-color: var(--callout-warn-border);
+  color: var(--callout-warn-text);
+}
+.story-gauntlet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.story-gauntlet-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+}
+.story-gauntlet-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.story-gauntlet-sub,
+.story-gauntlet-tip {
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
 .story-rare-box {
   margin-top: 2px;
   padding: 9px 10px;

@@ -1,11 +1,12 @@
 'use strict';
 
 // 🧭 地区开荒渐进式配队引擎与交互界面（支持 1–6 世代全 6 地区 · 102 章节）
-// 原则：
+// v2 重构升级（基于 PokéCatch v0.6.354 本体源码实机引擎验证）：
 // 1. 绝不推荐任何初始御三家——由玩家完全按个人喜好自由选择，所有配队围绕玩家所选御三家展开；
 // 2. 根据所选御三家智能推荐最互补的化石宝可梦（玩家也可自由切换为另一只化石）；
-// 3. 结合各章节等级上限、道馆/四天王阵容与实际可捕获/赠送/定点宝可梦，输出连贯不频繁换血的 6 人渐进队伍；
-// 4. 明确标注所有稀有/低遇敌率/限定天气时段/高价进化道具的宝可梦，并提供亲民易获取的下位替代，支持一键切换「纯亲民阵容」。
+// 3. 严格按章节等级上限 `ch.cap` 与当前进化形态读取真实已解锁招式表（零 Lv.100 空气技能幻觉）；
+// 4. 综合评估「馆主/冠军」+「道中无回血连战（野怪/NPC/道中小Boss）」+「全队共同弱点防扎堆」，并纳入免费送蛋核心；
+// 5. 明确标注所有稀有/低遇敌率/限定天气时段/高价进化道具的宝可梦，并提供亲民下位替代，支持一键切换「纯亲民阵容」。
 (function () {
   const app = window.PCApp;
   const scoring = window.PCScoring;
@@ -22,6 +23,8 @@
   const STORAGE_KEY = 'pokecatch-zh-story-v1';
   const REGION_ORDER = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
   const CHART = weightData.chart || {};
+  const LEARN_MOVES = storyData.learnMoves || {};
+  const MOVE_ZH = window.PC_MOVE_ZH || {};
 
   // ==================== 状态与持久化 ====================
   const state = {
@@ -29,13 +32,13 @@
     starterByRegion: {
       kanto: 1, johto: 152, hoenn: 252, sinnoh: 387, unova: 495, kalos: 650,
     },
-    fossilOverrideByRegion: {}, // { kanto: 'dome' | 'helix' | null } (null = follow starter recommendation)
-    kalosSecond: 1, // Kalos Ch2 Kanto starter (1 / 4 / 7)
+    fossilOverrideByRegion: {},
+    kalosSecond: 1,
     chapterByRegion: {
       kanto: 1, johto: 1, hoenn: 1, sinnoh: 1, unova: 1, kalos: 1,
     },
     budgetOnly: false,
-    viewMode: 'chapter', // 'chapter' | 'roadmap'
+    viewMode: 'chapter',
   };
 
   function loadState() {
@@ -74,7 +77,7 @@
     } catch {}
   }
 
-  // ==================== 属性克制与进化辅助 ====================
+  // ==================== 属性克制与真实分等级招式查询 ====================
   function typeMult(atkKey, defTypeKeys) {
     const row = CHART[atkKey] || {};
     let m = 1;
@@ -88,15 +91,110 @@
     return p.slots.map((sid) => typeById.get(sid)?.key).filter(Boolean);
   }
 
-  function getMoveOffenseTypes(id) {
-    const prof = weightData.profiles?.[id];
-    const baseTypes = getPokeTypeKeys(id);
-    if (!prof || !Array.isArray(prof[3])) return baseTypes;
-    const set = new Set(baseTypes);
-    for (const [tKey, pPow, sPow] of prof[3]) {
-      if (Math.max(pPow || 0, sPow || 0) >= 60) set.add(tKey);
+  // 读取物种 id 在等级 cap 下真实已解锁的最佳进攻招式（按属性去重取最高威力）
+  // 返回 Map<typeKey, { lv, type, power, cat, mv }>
+  function getBestMovesAtCap(id, cap) {
+    const list = LEARN_MOVES[id];
+    const map = new Map();
+    if (Array.isArray(list) && list.length) {
+      for (const [lv, tKey, pw, cat, mv] of list) {
+        if (lv > cap) break;
+        const prev = map.get(tKey);
+        if (!prev || pw > prev.power) {
+          map.set(tKey, { lv, type: tKey, power: pw, cat, mv });
+        }
+      }
+      return map;
     }
-    return [...set];
+    // 兜底：若不在 learnMoves 中，退回 Lv.100 配置
+    const prof = weightData.profiles?.[id];
+    if (prof && Array.isArray(prof[3])) {
+      for (const [tKey, pPow, sPow] of prof[3]) {
+        const pw = Math.round(Math.max(pPow || 0, sPow || 0));
+        if (pw >= 40) map.set(tKey, { lv: 1, type: tKey, power: pw, cat: (sPow || 0) > (pPow || 0) ? 's' : 'p', mv: '' });
+      }
+    }
+    return map;
+  }
+
+  // 返回物种 id 在等级 cap 下真实可用的进攻属性列表（要求威力 >= minPower）
+  function getMoveOffenseTypesAtCap(id, cap, minPower = 40) {
+    const best = getBestMovesAtCap(id, cap);
+    const out = [];
+    for (const [tKey, info] of best.entries()) {
+      if (info.power >= minPower) out.push(tKey);
+    }
+    return out;
+  }
+
+  // 计算物种 id 在 cap 级时，对防御属性 defTypes 的最佳实战招式（考虑本系 STAB × 威力 × 攻防端适配 × 克制倍率）
+  function bestAttackVsTypes(id, cap, defTypes) {
+    const p = pokemonById.get(id);
+    const myTypes = getPokeTypeKeys(id);
+    const best = getBestMovesAtCap(id, cap);
+    const atk = p?.stats?.[1] || 70;
+    const spa = p?.stats?.[3] || 70;
+    const topOff = Math.max(atk, spa, 40);
+
+    let bestMult = 1;
+    let bestScore = 0;
+    let bestMove = null;
+
+    for (const info of best.values()) {
+      if (info.power < 35) continue;
+      const mult = typeMult(info.type, defTypes);
+      const stab = myTypes.includes(info.type) ? 1.5 : 1.0;
+      const statRatio = (info.cat === 's' ? spa : atk) / topOff;
+      // 有效打击分（用于比较能否打出真正有效的克制伤害）
+      const effPow = info.power * stab * mult * (0.45 + 0.55 * statRatio);
+      if (effPow > bestScore) {
+        bestScore = effPow;
+        bestMove = info;
+      }
+      if (mult > bestMult && info.power >= 40) {
+        bestMult = mult;
+      }
+    }
+    return { bestMult, bestScore, bestMove };
+  }
+
+  // 提取展示用「当前等级可用主力招式」与「尚未解锁的本系招式提示」
+  function getCardMoveSummary(id, cap) {
+    const p = pokemonById.get(id);
+    const myTypes = getPokeTypeKeys(id);
+    const best = getBestMovesAtCap(id, cap);
+    const atk = p?.stats?.[1] || 70;
+    const spa = p?.stats?.[3] || 70;
+    const topOff = Math.max(atk, spa, 40);
+
+    const ranked = [...best.values()]
+      .filter((m) => m.power >= 40)
+      .map((m) => {
+        const stab = myTypes.includes(m.type) ? 1.45 : 1.0;
+        const statRatio = (m.cat === 's' ? spa : atk) / topOff;
+        return { ...m, rankScore: m.power * stab * (0.4 + 0.6 * statRatio) };
+      })
+      .sort((a, b) => b.rankScore - a.rankScore)
+      .slice(0, 3);
+
+    // 检查是否有本系属性在当前等级上限仍未解锁任何 >=40 威力的进攻招式
+    const missingStab = [];
+    const rawLearn = LEARN_MOVES[id] || [];
+    for (const tk of myTypes) {
+      const cur = best.get(tk);
+      if (!cur || cur.power < 40) {
+        const nextUnlock = rawLearn.find(([lv, t, pw]) => lv > cap && t === tk && pw >= 40);
+        if (nextUnlock) {
+          missingStab.push({
+            type: tk,
+            lv: nextUnlock[0],
+            mvName: MOVE_ZH[nextUnlock[4]] || nextUnlock[4],
+          });
+        }
+      }
+    }
+
+    return { moves: ranked, missingStab };
   }
 
   function getRecommendedFossil(regionKey, starterBaseId) {
@@ -131,7 +229,6 @@
       if (step.level && cap < step.level) break;
       if (step.item) {
         const free = reg?.freeItems?.[step.item];
-        // 如果该道具在后续章节才免费拿到且未到该章、或早期等级太低尚未攒够石钱，先保守显示前形态
         if (free && currentCh < free.ch && cap < 30) break;
         if (!free && cap < 24 && step.item !== 'moon-stone') break;
       }
@@ -154,41 +251,90 @@
     return ch.boss;
   }
 
-  // 计算一只宝可梦对目标 Boss 队伍的综合对位分
-  function scoreVsBoss(finalId, boss) {
-    if (!boss?.team?.length) return 0;
-    const myTypes = getPokeTypeKeys(finalId);
-    const myAtk = getMoveOffenseTypes(finalId);
-    const myPoke = pokemonById.get(finalId);
-    const bstFactor = ((myPoke?.bst || 480) - 420) / 180;
+  // 评估一只宝可梦（在当前形态 & 当前等级 cap 下）对一组具体敌宠的对位分
+  function scoreVsEnemyTeamAtCap(stageId, cap, enemyTeam) {
+    if (!enemyTeam?.length) return 0;
+    const myTypes = getPokeTypeKeys(stageId);
+    const myPoke = pokemonById.get(stageId);
+    const bstFactor = ((myPoke?.bst || 450) - 420) / 170;
     let total = 0;
-    for (const [eid] of boss.team) {
+    for (const [eid, elv] of enemyTeam) {
       const eTypes = getPokeTypeKeys(eid);
-      const eAtk = getMoveOffenseTypes(eid);
-      let bestHit = 1;
-      for (const ak of myAtk) {
-        const m = typeMult(ak, eTypes);
-        if (m > bestHit) bestHit = m;
+      const eCap = elv || cap;
+      const myHit = bestAttackVsTypes(stageId, cap, eTypes);
+      const eHit = bestAttackVsTypes(eid, eCap, myTypes);
+      // 同时考虑敌方本系属性威胁（防止敌宠用本系招式打穿）
+      let worstTaken = eHit.bestMult;
+      for (const etk of eTypes) {
+        const m = typeMult(etk, myTypes);
+        // 仅当敌方在该等级确实有该属性招式时计满，否则按半权兜底
+        const eHas = getBestMovesAtCap(eid, eCap).get(etk);
+        if (eHas && eHas.power >= 40 && m > worstTaken) worstTaken = m;
       }
-      let worstTaken = 1;
-      for (const eak of eAtk) {
-        const m = typeMult(eak, myTypes);
-        if (m > worstTaken) worstTaken = m;
-      }
+
       let s = 0;
-      if (bestHit >= 4) s += 3.2;
-      else if (bestHit >= 2) s += 2.0;
-      else if (bestHit <= 0.5) s -= 1.2;
-      if (worstTaken >= 4) s -= 2.8;
-      else if (worstTaken >= 2) s -= 1.4;
-      else if (worstTaken <= 0.5) s += 1.0;
+      if (myHit.bestMult >= 4 && myHit.bestScore >= 140) s += 3.4;
+      else if (myHit.bestMult >= 2 && myHit.bestScore >= 90) s += 2.1;
+      else if (myHit.bestMult >= 2) s += 1.2;
+      else if (myHit.bestScore < 55) s -= 1.3;
+
+      if (worstTaken >= 4) s -= 3.2;
+      else if (worstTaken >= 2) s -= 1.5;
+      else if (worstTaken <= 0.5 && worstTaken > 0) s += 1.1;
       else if (worstTaken === 0) s += 1.6;
       total += s;
     }
-    return total / boss.team.length + bstFactor * 0.8;
+    return total / enemyTeam.length + bstFactor * 0.7;
   }
 
-  // ==================== 核心：渐进式全地区 6 人开荒配队算法 ====================
+  // 评估一只宝可梦在章节道中连战（gauntlet）中的推进与抗压能力
+  function scoreVsGauntletAtCap(stageId, cap, gauntlet) {
+    if (!gauntlet || !gauntlet.topTypes?.length) return 0;
+    const myTypes = getPokeTypeKeys(stageId);
+    const myPoke = pokemonById.get(stageId);
+    const bulk = ((myPoke?.stats?.[0] || 70) + (myPoke?.stats?.[2] || 70) + (myPoke?.stats?.[4] || 70)) / 3;
+    const speed = myPoke?.stats?.[5] || 70;
+
+    let score = 0;
+    let totalW = 0;
+    for (const [etk, pct] of gauntlet.topTypes) {
+      const w = pct / 100;
+      totalW += w;
+      const myHit = bestAttackVsTypes(stageId, cap, [etk]);
+      const taken = typeMult(etk, myTypes);
+      let s = 0;
+      if (myHit.bestMult >= 2 && myHit.bestScore >= 90) s += 2.2;
+      else if (myHit.bestMult >= 2) s += 1.2;
+      else if (myHit.bestScore < 50) s -= 1.0;
+
+      // 道中连战不回血：抗性与免伤极值钱，4倍弱点极致命！
+      if (taken === 0) s += 1.8;
+      else if (taken <= 0.25) s += 1.7;
+      else if (taken <= 0.5) s += 1.3;
+      else if (taken >= 4) s -= 3.6;
+      else if (taken >= 2) s -= 1.6;
+      score += s * w;
+    }
+    let res = totalW > 0 ? score / totalW : 0;
+
+    // 综合道中小 Boss（银河队/火箭队/水舰队干部等）
+    if (gauntlet.subBosses?.length) {
+      let sbSum = 0;
+      for (const sb of gauntlet.subBosses) {
+        sbSum += scoreVsEnemyTeamAtCap(stageId, cap, sb.team);
+      }
+      res = res * 0.65 + (sbSum / gauntlet.subBosses.length) * 0.35;
+    }
+
+    // 长连战（>=12步不回血）奖励坦度或高先手秒杀力，略微惩罚慢速脆皮玻璃炮
+    if (gauntlet.maxStreak >= 12) {
+      if (bulk >= 85) res += 0.45;
+      else if (bulk < 68 && speed < 85) res -= 0.7;
+    }
+    return res;
+  }
+
+  // ==================== 核心：渐进式全地区 6 人开荒配队算法（v2 实机抗压版） ====================
   function buildProgressionTimeline(regionKey, starterBaseId, fossilKey, kalosSecondBaseId, budgetOnly) {
     const reg = storyData.regions[regionKey];
     if (!reg) return [];
@@ -196,13 +342,11 @@
     const fossilOpt = reg.fossilChoice?.options.find((o) => o.key === fossilKey) || null;
     const kalos2ndObj = reg.secondStarters?.choices.find((c) => c.baseId === kalosSecondBaseId) || null;
 
-    // 预构建每个最终形态的统一池（将亲民替代也纳入 budgetOnly 候选）
     const poolByFinal = new Map();
     for (const item of reg.pool) {
       poolByFinal.set(item.finalId, item);
     }
 
-    // 在亲民模式下，将所有 rare 候选的真正亲民替代也纳入候选池（均衡模式不混入未配置替代链的次级替代）
     const extraBudgetEntries = [];
     if (budgetOnly) {
       for (const item of reg.pool) {
@@ -228,7 +372,6 @@
 
     const allCandidates = [...reg.pool, ...extraBudgetEntries];
 
-    // 永久锚点定义
     const starterAnchor = {
       finalId: starterObj.finalId,
       baseId: starterObj.baseId,
@@ -267,7 +410,6 @@
       acq: reg.acqCatalog?.[fossilOpt.finalId] || null,
     } : null;
 
-    // 合众第 1 章免费赠送的克制猴（前期过渡）
     const unovaMonkeyId = regionKey === 'unova' ? ({ 495: 516, 498: 512, 501: 514 }[starterBaseId] || 514) : null;
     const unovaMonkeyEntry = unovaMonkeyId ? {
       finalId: unovaMonkeyId,
@@ -286,83 +428,176 @@
       },
     } : null;
 
-    // 辅助：计算当前团队已覆盖属性
-    function teamPrimaryTypes(team) {
+    function teamTypeCounts(team) {
       const counts = new Map();
+      const rawCounts = new Map();
       for (const m of team) {
         const ts = getPokeTypeKeys(m.finalId);
-        if (ts[0]) counts.set(ts[0], (counts.get(ts[0]) || 0) + 1);
-        if (ts[1]) counts.set(ts[1], (counts.get(ts[1]) || 0) + 0.55);
+        if (ts[0]) {
+          counts.set(ts[0], (counts.get(ts[0]) || 0) + 1);
+          rawCounts.set(ts[0], (rawCounts.get(ts[0]) || 0) + 1);
+        }
+        if (ts[1]) {
+          counts.set(ts[1], (counts.get(ts[1]) || 0) + 0.65);
+          rawCounts.set(ts[1], (rawCounts.get(ts[1]) || 0) + 1);
+        }
       }
-      return counts;
+      return { counts, rawCounts };
     }
 
-    // 计算候选宝可梦在章节 chIdx 时的长期+近期综合得分
+    // 计算当前队伍在接下来 1–3 章最缺的「抗压+克制」危急属性（例如神奥第 8 章冰系雪原、第 6 章钢馆等）
+    function collectUpcomingThreatTypes(chIndex) {
+      const threats = new Map(); // typeKey -> urgency weight
+      const horizon = reg.chapters.slice(chIndex, Math.min(reg.chapters.length, chIndex + 4));
+      for (let k = 0; k < horizon.length; k++) {
+        const hCh = horizon[k];
+        if (hCh.postLeague) continue;
+        const decay = k === 0 ? 1.45 : (k === 1 ? 1.15 : (k === 2 ? 0.8 : 0.55));
+        const b = resolveChapterBoss(hCh, regionKey, starterBaseId);
+        if (b?.type && !b.isTrainer) {
+          threats.set(b.type, (threats.get(b.type) || 0) + 1.0 * decay);
+        }
+        const g = hCh.gauntlet;
+        if (g?.maxStreak >= 12 && g.topTypes?.length) {
+          const streakMult = g.maxStreak >= 18 ? 1.6 : 1.0;
+          for (const [etk, pct] of g.topTypes.slice(0, 2)) {
+            if (pct >= 18) {
+              threats.set(etk, (threats.get(etk) || 0) + (pct / 30) * streakMult * decay);
+            }
+          }
+        }
+      }
+      return threats;
+    }
+
+    // 评估候选宝可梦在章节 chIndex 时的综合得分（兼顾当下真实等级招式、道中连战、全队联防互补与后期成长）
     function scoreCandidate(cand, team, chIndex) {
       const p = pokemonById.get(cand.finalId);
       if (!p) return -999;
-      const myTypes = getPokeTypeKeys(cand.finalId);
-      const tCounts = teamPrimaryTypes(team);
+      const myFinalTypes = getPokeTypeKeys(cand.finalId);
+      const { counts: tCounts, rawCounts } = teamTypeCounts(team);
+      const curCh = reg.chapters[chIndex];
+      const curStage = resolveStageAtCap(cand.finalId, curCh.cap, curCh.ch, reg);
+      const curPoke = pokemonById.get(curStage.currentId) || p;
 
-      // 1. 基础种族值分（兼顾成长性）
-      let score = ((p.bst || 480) - 440) / 14;
+      // 1. 成长与当下战力综合（60% 终态潜力 + 40% 当前形态真实种族值），并扣除本系招式严重滞后惩罚
+      let score = ((p.bst || 480) - 440) / 16 * 0.6 + ((curPoke.bst || 400) - 360) / 16 * 0.4;
+      const curBestMoves = getBestMovesAtCap(curStage.currentId, curCh.cap);
+      const curTypes = getPokeTypeKeys(curStage.currentId);
+      for (const tk of curTypes) {
+        const bm = curBestMoves.get(tk);
+        if (!bm || bm.power < 40) score -= 1.35; // 本系招式当前等级尚未解锁（如清洗洛托姆Lv.70水炮、土台龟Lv.65地震）
+      }
 
-      // 2. 属性互补分（强烈鼓励补全盲点、严厉惩罚主属性重复扎堆）
+      // 2. 属性互补分（严厉惩罚主属性重复与 3 只同属性扎堆！）
       let dupPenalty = 0;
       let newTypes = 0;
-      for (let ti = 0; ti < myTypes.length; ti++) {
-        const tk = myTypes[ti];
+      for (let ti = 0; ti < myFinalTypes.length; ti++) {
+        const tk = myFinalTypes[ti];
         const cnt = tCounts.get(tk) || 0;
+        const raw = rawCounts.get(tk) || 0;
         const isPrimary = ti === 0;
-        if (cnt >= 1.5) dupPenalty += isPrimary ? 7.5 : 4.5;
-        else if (cnt >= 1) dupPenalty += isPrimary ? 5.0 : 2.6;
-        else if (cnt > 0) dupPenalty += isPrimary ? 2.4 : 1.0;
+        if (raw >= 2) dupPenalty += 9.5; // 严禁第 3 只同属性（如三地面）
+        else if (cnt >= 1.5) dupPenalty += isPrimary ? 7.5 : 4.5;
+        else if (cnt >= 1) dupPenalty += isPrimary ? 5.0 : 2.8;
+        else if (cnt > 0) dupPenalty += isPrimary ? 2.4 : 1.1;
         else newTypes += 1;
       }
-      score += newTypes * 2.2 - dupPenalty;
+      score += newTypes * 2.1 - dupPenalty;
 
-      // 3. 面对当前章 + 接下来 3 章 + 联盟冠军的实战对位分
+      // 3. 面对当前章 + 接下来 3 章的「真实等级招式 Boss 对位 + 道中连战抗压」
       const lookAhead = reg.chapters.slice(chIndex, Math.min(reg.chapters.length, chIndex + 4));
-      let bossSum = 0, bossCnt = 0;
+      let combatSum = 0, combatW = 0;
       for (let k = 0; k < lookAhead.length; k++) {
-        const b = resolveChapterBoss(lookAhead[k], regionKey, starterBaseId);
-        if (!b) continue;
-        const w = k === 0 ? 1.5 : 1.0;
-        bossSum += scoreVsBoss(cand.finalId, b) * w;
-        bossCnt += w;
+        const hCh = lookAhead[k];
+        if (hCh.postLeague) continue;
+        const w = k === 0 ? 1.65 : (k === 1 ? 1.25 : (k === 2 ? 0.9 : 0.6));
+        const stg = resolveStageAtCap(cand.finalId, hCh.cap, hCh.ch, reg);
+        const b = resolveChapterBoss(hCh, regionKey, starterBaseId);
+        let chScore = 0, parts = 0;
+        if (b?.team?.length) {
+          chScore += scoreVsEnemyTeamAtCap(stg.currentId, hCh.cap, b.team) * 1.0;
+          parts += 1.0;
+        }
+        if (hCh.gauntlet && hCh.gauntlet.maxStreak >= 8) {
+          const gWeight = hCh.gauntlet.maxStreak >= 18 ? 1.35 : (hCh.gauntlet.maxStreak >= 12 ? 0.95 : 0.55);
+          chScore += scoreVsGauntletAtCap(stg.currentId, hCh.cap, hCh.gauntlet) * gWeight;
+          parts += gWeight;
+        }
+        if (parts > 0) {
+          combatSum += (chScore / parts) * w;
+          combatW += w;
+        }
       }
-      if (bossCnt > 0) score += (bossSum / bossCnt) * 2.2;
+      if (combatW > 0) score += (combatSum / combatW) * 2.6;
 
-      // 联盟终局加权（从第 5 章起逐步重视四天王与冠军对位）
-      if (chIndex >= 4) {
+      // 4. 全队联防与弱点漏洞补强（专门解决「全队没人抗冰/打冰，还继续堆弱冰」的致命问题！）
+      const threats = collectUpcomingThreatTypes(chIndex);
+      const nextCh = reg.chapters[Math.min(reg.chapters.length - 1, chIndex + 1)];
+      const evalCap = nextCh?.cap || curCh.cap;
+      const evalStage = resolveStageAtCap(cand.finalId, evalCap, nextCh?.ch || curCh.ch, reg).currentId;
+      const evalTypes = getPokeTypeKeys(evalStage);
+
+      let synergyBonus = 0;
+      for (const [tk, urgency] of threats.entries()) {
+        // 统计现有队友中：有多少只怕该属性（尤其 4x 弱），又有多少只真正能抗+克该属性
+        let teamQuadWeak = 0, teamWeak = 0, teamAnswers = 0;
+        for (const m of team) {
+          const mStg = resolveStageAtCap(m.finalId, evalCap, nextCh?.ch || curCh.ch, reg).currentId;
+          const mTypes = getPokeTypeKeys(mStg);
+          const taken = typeMult(tk, mTypes);
+          if (taken >= 4) teamQuadWeak++;
+          if (taken >= 2) teamWeak++;
+          const hit = bestAttackVsTypes(mStg, evalCap, [tk]);
+          if (taken <= 0.5 && hit.bestMult >= 2 && hit.bestScore >= 85) teamAnswers++;
+          else if (taken <= 1 && hit.bestMult >= 2 && hit.bestScore >= 110) teamAnswers += 0.5;
+        }
+
+        const myTaken = typeMult(tk, evalTypes);
+        const myHit = bestAttackVsTypes(evalStage, evalCap, [tk]);
+        const iCounter = myHit.bestMult >= 2 && myHit.bestScore >= 85;
+        const iResist = myTaken <= 0.5;
+
+        // 如果队伍对该高危属性缺真正解答（teamAnswers < 1.2），优先重奖「既抗又克」的破局核心！
+        if (teamAnswers < 1.2) {
+          if (iResist && iCounter) synergyBonus += 2.6 * urgency;
+          else if (iCounter && myTaken <= 1) synergyBonus += 1.3 * urgency;
+          else if (iResist) synergyBonus += 0.9 * urgency;
+        }
+        // 如果队伍已经有多只怕该属性，再塞进一只弱（尤其 4× 弱）该属性的宝可梦，给予重罚！
+        if (myTaken >= 4 && (teamQuadWeak >= 1 || teamWeak >= 2)) {
+          synergyBonus -= 2.4 * urgency;
+        } else if (myTaken >= 2 && teamWeak >= 2) {
+          synergyBonus -= 1.0 * urgency;
+        }
+      }
+      score += Math.max(-6, Math.min(7.5, synergyBonus));
+
+      // 5. 联盟终局加权（从第 6 章起逐步重视四天王与冠军对位）
+      if (chIndex >= 5) {
         const leagueChs = reg.chapters.filter((c) => c.league);
         let lSum = 0;
         for (const lc of leagueChs) {
           const lb = resolveChapterBoss(lc, regionKey, starterBaseId);
-          if (lb) lSum += scoreVsBoss(cand.finalId, lb);
+          if (lb) lSum += scoreVsEnemyTeamAtCap(cand.finalId, lc.cap, lb.team);
         }
-        if (leagueChs.length) score += (lSum / leagueChs.length) * (chIndex >= 7 ? 2.4 : 1.2);
+        if (leagueChs.length) score += (lSum / leagueChs.length) * (chIndex >= 8 ? 2.0 : 0.9);
       }
 
-      // 4. 免费赠送 / 定点 / 化石翼龙（关都杰尼龟特别加分）加分
+      // 6. 免费赠送 / 免费送蛋 / 定点 / 化石翼龙加分
       const srcKind = cand.acq?.source?.kind;
-      if (srcKind === 'gift') score += 2.6;
+      if (srcKind === 'gift' || srcKind === 'egg') score += 2.6;
       else if (srcKind === 'static') score += 1.8;
       else if (srcKind === 'fossil') score += 2.0;
 
-      // 关都选杰尼龟且第7章复活免费秘密琥珀化石翼龙时加分
       if (regionKey === 'kanto' && starterBaseId === 7 && cand.finalId === 142) score += 3.5;
 
-      // 5. 稀有度与过渡权重
+      // 7. 稀有度与过渡权重
       if (cand.earlyOnly && chIndex + 1 > cand.earlyOnly) score -= 9;
       else if (cand.earlyOnly && chIndex + 1 <= 2) score += 1.8;
 
-      if (cand.acq?.isRare) {
-        // 均衡模式下略微扣一点门槛分，确保只有真正强力/高人气的稀有宠入选，不会无脑塞满6只极稀有
-        score -= 0.7;
-      }
+      if (cand.acq?.isRare) score -= 0.7;
       if (cand.isBudgetSub && !budgetOnly) score -= 2.5;
-      // 尽量每队最多 2 只稀有宠，让普通玩家不会抓到崩溃
       const currentRareCnt = team.filter((m) => !m.locked && m.acq?.isRare).length;
       if (cand.acq?.isRare && currentRareCnt >= 2) score -= 4.0;
 
@@ -373,21 +608,18 @@
       if (cand.joinCh > localCh) return false;
       if (cand.acq && cand.acq.firstCh > localCh) return false;
       if (team.some((m) => m.finalId === cand.finalId)) return false;
-      // 避免同家族重复
       const myChain = storyData.evoChains[cand.finalId];
       const myRoot = myChain?.[0]?.id || cand.finalId;
       for (const m of team) {
         const mc = storyData.evoChains[m.finalId];
         if ((mc?.[0]?.id || m.finalId) === myRoot) return false;
       }
-      // 跳过与永久锚点(御三家/关都二选一)冲突的 skipIfTypes
       if (cand.skipIfTypes?.length) {
         const lockedTypes = new Set(team.filter((m) => m.locked).flatMap((m) => getPokeTypeKeys(m.finalId)));
         if (cand.skipIfTypes.some((t) => lockedTypes.has(t))) return false;
       }
       if (budgetOnly) {
         if (cand.acq?.isRare) return false;
-        // 亲民模式跳过 50 万道具与遇敌率 < 8% 的宝可梦
         if ((cand.acq?.maxItemPrice || 0) >= 50) return false;
       }
       return true;
@@ -417,7 +649,6 @@
           currentTeam.push({ ...anc, joinedAt: localCh });
           joined.push(anc.finalId);
         } else {
-          // 替换最弱的非锁定队员（优先替换 earlyOnly 或同属性）
           const ancTypes = new Set(getPokeTypeKeys(anc.finalId));
           let worstIdx = -1, worstScore = Infinity;
           currentTeam.forEach((m, idx) => {
@@ -436,20 +667,19 @@
         }
       }
 
-      // Step B: 用本章及之前可用的候选填满空位（前两章按实际可抓好宠自然补齐，最多 6 只）
-      const targetSize = localCh === 1 ? Math.min(4, 6) : (localCh === 2 ? Math.min(5, 6) : 6);
+      // Step B: 用本章及之前可用的候选填满空位（若第2章存在高压长连战如神奥百代31连战，直接补满6只提高血池！）
+      const targetSize = localCh === 1 ? Math.min(4, 6) : (localCh === 2 && (ch.gauntlet?.maxStreak || 0) < 18 ? 5 : 6);
       while (currentTeam.length < targetSize) {
         const eligible = allCandidates.filter((c) => isEligible(c, currentTeam, localCh));
         if (!eligible.length) break;
         eligible.sort((a, b) => scoreCandidate(b, currentTeam, i) - scoreCandidate(a, currentTeam, i));
         const best = eligible[0];
-        // 第一章不强行塞太弱的
         if (localCh === 1 && currentTeam.length >= 3 && scoreCandidate(best, currentTeam, i) < 1.5) break;
         currentTeam.push({ ...best, joinedAt: localCh });
         joined.push(best.finalId);
       }
 
-      // Step C: 平滑升级（仅替换到期的 earlyOnly 过渡宠，或本章新解锁的超高价值王牌！）
+      // Step C: 平滑升级
       // 1) 替换过期的 earlyOnly
       for (let slot = 0; slot < currentTeam.length; slot++) {
         const cur = currentTeam[slot];
@@ -466,39 +696,56 @@
         }
       }
 
-      // 2) 本章新解锁的大腿级新宠（免费准神 / 定点神宠 / 屠龙冰系等）触发最多 1 次平滑升级
-      const newlyUnlocked = allCandidates.filter((c) => c.joinCh === localCh && !c.earlyOnly && isEligible(c, currentTeam, localCh));
-      if (newlyUnlocked.length && currentTeam.length === 6 && !ch.league && !ch.postLeague) {
+      // 2) 本章新解锁的大腿级/关键联防新宠（或在面临高压道中/道馆漏洞时启用已解锁的破局核心）触发最多 1 次平滑升级
+      const threatsNow = collectUpcomingThreatTypes(i);
+      let hasCriticalHole = false;
+      for (const [tk, urg] of threatsNow.entries()) {
+        if (urg < 1.5) continue;
+        const evalCh = reg.chapters[Math.min(reg.chapters.length - 1, i + 1)] || ch;
+        let ans = 0, weakCnt = 0;
+        for (const m of currentTeam) {
+          const stgId = resolveStageAtCap(m.finalId, evalCh.cap, evalCh.ch, reg).currentId;
+          const taken = typeMult(tk, getPokeTypeKeys(stgId));
+          const hit = bestAttackVsTypes(stgId, evalCh.cap, [tk]);
+          if (taken <= 0.5 && hit.bestMult >= 2 && hit.bestScore >= 85) ans += 1;
+          if (taken >= 2) weakCnt += 1;
+        }
+        if (ans < 1 || (budgetOnly && ans < 2 && weakCnt >= 2)) { hasCriticalHole = true; break; }
+      }
+      const upgradePool = allCandidates.filter((c) => !c.earlyOnly && (c.joinCh === localCh || (hasCriticalHole && c.joinCh < localCh)) && isEligible(c, currentTeam, localCh));
+      if (upgradePool.length && currentTeam.length === 6 && !ch.league && !ch.postLeague) {
         let bestUpgrade = null;
-        for (const cand of newlyUnlocked) {
+        for (const cand of upgradePool) {
+          const srcKind = cand.acq?.source?.kind;
+          const isFreeCore = srcKind === 'gift' || srcKind === 'egg' || srcKind === 'static';
+          const isNewThisCh = cand.joinCh === localCh;
           for (let slot = 0; slot < currentTeam.length; slot++) {
             const cur = currentTeam[slot];
             if (cur.locked) continue;
-            // 不刚入队就马上踢走（至少留队 2 章以上，除非是 earlyOnly）
             if (!cur.earlyOnly && localCh - (cur.joinedAt || 1) < 2) continue;
             const others = currentTeam.filter((_, j) => j !== slot);
             if (!isEligible(cand, others, localCh)) continue;
             const gain = scoreCandidate(cand, others, i) - scoreCandidate(cur, others, i);
-            const isIceCounter = getPokeTypeKeys(cand.finalId).includes('ice') && !others.some((o) => getPokeTypeKeys(o.finalId).includes('ice'));
-            const threshold = (cand.acq?.source?.kind === 'gift' || cand.acq?.source?.kind === 'static') ? 2.2 : (isIceCounter ? 2.6 : 3.8);
+            const threshold = isFreeCore && isNewThisCh ? 1.8 : (isNewThisCh ? 2.8 : (budgetOnly ? 2.5 : 3.2));
             if (gain >= threshold && (!bestUpgrade || gain > bestUpgrade.gain)) {
-              bestUpgrade = { slot, cur, cand, gain };
+              bestUpgrade = { slot, cur, cand, gain, isFreeCore: isFreeCore && isNewThisCh, isHolePlug: !isNewThisCh };
             }
           }
         }
         if (bestUpgrade) {
           currentTeam[bestUpgrade.slot] = { ...bestUpgrade.cand, joinedAt: localCh };
           joined.push(bestUpgrade.cand.finalId);
-          replaced.push({ outId: bestUpgrade.cur.finalId, inId: bestUpgrade.cand.finalId, reason: '本章强力新伙伴升级补强' });
+          const reason = bestUpgrade.isFreeCore
+            ? '免费剧情核心入队补强'
+            : (bestUpgrade.isHolePlug ? '针对前路高压属性漏洞补强' : '关键属性联防与战力升级');
+          replaced.push({ outId: bestUpgrade.cur.finalId, inId: bestUpgrade.cand.finalId, reason });
         }
       }
 
-      // 计算本章每个队员的当前进化形态 & 替代信息
       const boss = resolveChapterBoss(ch, regionKey, starterBaseId);
       const snapshot = currentTeam.map((m) => {
         const stage = resolveStageAtCap(m.finalId, ch.cap, localCh, reg);
         const isNew = !prevIds.has(m.finalId);
-        // 整理下位替代列表（过滤掉已在队里的，优先显示亲民替代）
         const subs = (m.subs || [])
           .filter((sid) => !currentTeam.some((x) => x.finalId === sid))
           .map((sid) => ({
@@ -533,10 +780,10 @@
     return timeline;
   }
 
-  // ==================== Boss 克制分析 ====================
-  function analyzeBossMatchup(teamSnapshot, boss) {
+  // ==================== Boss + 道中连战克制分析（100% 真实分等级招式） ====================
+  function analyzeBossMatchup(teamSnapshot, boss, cap = 100, gauntlet = null) {
     if (!boss?.team?.length) return null;
-    // 1. 统计敌方整体最怕哪些属性（新手最实用的速查！）
+    // 1. 统计敌方整体最怕哪些属性
     const atkScores = [];
     for (const t of TYPES) {
       let superCnt = 0, quadCnt = 0, resistCnt = 0;
@@ -553,26 +800,43 @@
     atkScores.sort((a, b) => b.score - a.score);
     const weakTypes = atkScores.slice(0, 4);
 
-    // 2. 匹配我方每个队员能克制敌方哪几只
+    // 2. 匹配我方每个队员在当前等级上限 cap 下真实已解锁招式能克制敌方哪几只
     const coveredEnemyIdxs = new Set();
     const counters = [];
+    const quadWarnings = new Map(); // finalId -> string[] (4x 弱点预警)
+
+    const dangerTypes = new Set();
+    if (boss.type && !boss.isTrainer) dangerTypes.add(boss.type);
+    if (gauntlet?.maxStreak >= 12) {
+      for (const [tk, pct] of gauntlet.topTypes || []) {
+        if (pct >= 20) dangerTypes.add(tk);
+      }
+    }
+
     for (const m of teamSnapshot) {
       const useId = m.stage.currentId;
-      const myAtk = getMoveOffenseTypes(useId);
       const myTypes = getPokeTypeKeys(useId);
       const beats = [];
-      boss.team.forEach(([eid], idx) => {
+      boss.team.forEach(([eid, elv], idx) => {
         const eTypes = getPokeTypeKeys(eid);
-        let bestHit = 1;
-        for (const ak of myAtk) bestHit = Math.max(bestHit, typeMult(ak, eTypes));
-        let worstTaken = 1;
-        for (const eak of getMoveOffenseTypes(eid)) worstTaken = Math.max(worstTaken, typeMult(eak, myTypes));
-        if (bestHit >= 2 && worstTaken <= 2) {
-          beats.push({ eid, bestHit, safe: worstTaken < 2 });
+        const myHit = bestAttackVsTypes(useId, cap, eTypes);
+        const eHit = bestAttackVsTypes(eid, elv || cap, myTypes);
+        if (myHit.bestMult >= 2 && myHit.bestScore >= 75 && eHit.bestMult <= 2) {
+          beats.push({ eid, bestHit: myHit.bestMult, safe: eHit.bestMult < 2 });
           coveredEnemyIdxs.add(idx);
         }
       });
       if (beats.length) counters.push({ member: m, beats });
+
+      // 检测该队员是否对本章道中/馆主主打属性存在 4× 致命弱点
+      const qList = [];
+      for (const dtk of dangerTypes) {
+        if (typeMult(dtk, myTypes) >= 4) {
+          const tObj = typeByKey.get(dtk);
+          if (tObj) qList.push(tObj.name);
+        }
+      }
+      if (qList.length) quadWarnings.set(m.finalId, qList);
     }
 
     const covRatio = coveredEnemyIdxs.size / boss.team.length;
@@ -580,10 +844,13 @@
     if (covRatio < 0.4) {
       verdict = { level: 'warn', icon: '🟡', text: '克制面偏少 · 建议先练满等级上限，并开启游戏内「自动替换」稳健推进！' };
     } else if (covRatio >= 0.75) {
-      verdict = { level: 'great', icon: '🟢', text: '高度克制本章对手 · 练至上限附近轻松碾压！' };
+      verdict = { level: 'great', icon: '🟢', text: '实机技能高度克制本章对手 · 练至上限附近稳健推进！' };
     }
 
-    return { weakTypes, counters, covRatio, coveredCount: coveredEnemyIdxs.size, totalEnemies: boss.team.length, verdict };
+    return {
+      weakTypes, counters, quadWarnings,
+      covRatio, coveredCount: coveredEnemyIdxs.size, totalEnemies: boss.team.length, verdict,
+    };
   }
 
   // ==================== UI 渲染 ====================
@@ -613,7 +880,6 @@
     const reg = storyData.regions[state.region];
     if (!reg) return;
 
-    // 1. 地区切换按钮
     const regBar = $('story-region-pills');
     if (regBar) {
       regBar.replaceChildren();
@@ -633,7 +899,6 @@
       });
     }
 
-    // 地区简介 & 寄存提示
     const introBox = $('story-region-intro');
     if (introBox) {
       introBox.innerHTML = `
@@ -647,7 +912,6 @@
       `;
     }
 
-    // 2. 御三家选择区（零偏置！不推荐任何御三家！）
     const starterGrid = $('story-starter-grid');
     const curStarterId = state.starterByRegion[state.region];
     if (starterGrid) {
@@ -677,7 +941,6 @@
         card.appendChild(info);
         card.addEventListener('click', () => {
           state.starterByRegion[state.region] = st.baseId;
-          // 切换御三家时自动切回“跟随御三家推荐的化石”
           state.fossilOverrideByRegion[state.region] = null;
           saveState();
           renderAll();
@@ -686,7 +949,6 @@
       }
     }
 
-    // 2B. 卡洛斯专属：第 2 章关都二周目御三家（同样自由选择，零偏置！）
     const kalos2Wrap = $('story-kalos2-wrap');
     if (kalos2Wrap) {
       if (reg.secondStarters) {
@@ -727,7 +989,6 @@
       }
     }
 
-    // 3. 化石宝可梦推荐与自由切换区
     const fossilPanel = $('story-fossil-panel');
     const activeFossilKey = getActiveFossilKey(state.region);
     if (fossilPanel) {
@@ -791,14 +1052,12 @@
       }
     }
 
-    // 同步控件状态
     const budgetCb = $('story-budget-only');
     if (budgetCb) budgetCb.checked = state.budgetOnly;
     document.querySelectorAll('[data-story-view]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.storyView === state.viewMode);
     });
 
-    // 构建全地区渐进时间线
     const timeline = buildProgressionTimeline(
       state.region,
       curStarterId,
@@ -826,7 +1085,6 @@
     const nextItem = timeline[curChNum] || null;
     const ch = item.ch;
 
-    // 1. 章节进度条
     const chBar = $('story-chapter-bar');
     if (chBar) {
       chBar.replaceChildren();
@@ -854,20 +1112,18 @@
       });
     }
 
-    // 上一章 / 下一章按钮
     const prevBtn = $('story-prev-ch');
     const nextBtn = $('story-next-ch');
     if (prevBtn) prevBtn.disabled = curChNum <= 1;
     if (nextBtn) nextBtn.disabled = curChNum >= timeline.length;
 
-    // 2. 本章情报卡（等级上限 + 免费福利/静态/化石 + Boss阵容与弱点速查）
     const intelEl = $('story-chapter-intel');
+    const matchup = analyzeBossMatchup(item.team, item.boss, ch.cap, ch.gauntlet);
+
     if (intelEl) {
       const boss = item.boss;
-      const matchup = analyzeBossMatchup(item.team, boss);
       const eventsHtml = [];
 
-      // 化石提示
       if (reg.fossilChoice) {
         if (ch.ch === reg.fossilChoice.pickupCh) {
           const fOpt = reg.fossilChoice.options.find((o) => o.key === getActiveFossilKey(state.region));
@@ -876,7 +1132,6 @@
           eventsHtml.push(`<div class="story-event-chip fossil">🦴 <strong>本章可复活化石！</strong>去${reg.fossilChoice.revivePlace}把化石复活加入队伍！</div>`);
         }
       }
-      // 免费赠宠（排除御三家本身已展示的）
       for (const g of ch.gifts || []) {
         if (/^starter/.test(g.key) || /^fossil/.test(g.key) || /^gem-/.test(g.key)) continue;
         const choices = (g.byStarter?.[state.starterByRegion[state.region]]?.choices) || g.choices || [];
@@ -885,14 +1140,41 @@
           eventsHtml.push(`<div class="story-event-chip gift">🎁 <strong>免费赠送</strong>：${g.place}可领「${names}」${g.level ? `(Lv.${g.level})` : ''}</div>`);
         }
       }
-      // 定点静态宝可梦
+      for (const eg of ch.eggs || []) {
+        const names = (eg.ids || []).map((id) => pokemonById.get(id)?.name || `#${id}`).join(' / ');
+        if (names) {
+          eventsHtml.push(`<div class="story-event-chip gift">🥚 <strong>免费送蛋</strong>：${eg.place}可领「${names}」蛋！</div>`);
+        }
+      }
       for (const s of ch.statics || []) {
         const sp = pokemonById.get(s.id);
         eventsHtml.push(`<div class="story-event-chip static">⭐ <strong>定点遇到</strong>：${s.place} 可直接抓「${sp?.name || '#' + s.id}」(Lv.${s.level})</div>`);
       }
-      // 免费道具
       for (const f of ch.finds || []) {
         eventsHtml.push(`<div class="story-event-chip item">🔍 <strong>必拿免费道具</strong>：${f.place} 拾取「${f.itemZh}」</div>`);
+      }
+
+      // ⚠️ 道中无回血连战预警（仅当最长无回血段 >= 12 或存在道中小 Boss 时展示）
+      const gInfo = ch.gauntlet;
+      let gauntletHtml = '';
+      if (gInfo && (gInfo.maxStreak >= 12 || gInfo.subBosses?.length)) {
+        const isExtreme = gInfo.maxStreak >= 18;
+        const typeBadges = (gInfo.topTypes || []).map(([tk, pct]) => {
+          const t = typeByKey.get(tk);
+          return t ? `<span class="type-badge" style="background:${t.color};color:#111;">${t.name} ${pct}%</span>` : '';
+        }).join(' ');
+        const subText = (gInfo.subBosses || []).map((sb) => `${sb.name}(${sb.team.map(([id, lv]) => `${pokemonById.get(id)?.name || ''}Lv.${lv}`).join('/')})`).join('；');
+        gauntletHtml = `
+          <div class="story-gauntlet-box ${isExtreme ? 'extreme' : ''}">
+            <div class="story-gauntlet-head">
+              <strong>${isExtreme ? '🔥 高压道中连战预警' : '⚔️ 道中推进与连战提示'}</strong>
+              ${gInfo.maxStreak >= 12 ? `<span class="story-gauntlet-badge">最长连续 ${gInfo.maxStreak} 战无回血（${gInfo.stretchZh}）</span>` : ''}
+            </div>
+            ${typeBadges ? `<div class="story-gauntlet-types">道中常见敌方属性：${typeBadges}</div>` : ''}
+            ${subText ? `<div class="story-gauntlet-sub">🚧 <strong>道中必打干部/劲敌：</strong>${subText}</div>` : ''}
+            ${isExtreme ? '<div class="story-gauntlet-tip">💡 本章回血点间隔极长，切记练至接近上限 Lv.' + ch.cap + ' 并开启「自动替换」，避免单只宝可梦硬吃连战被耗光血量！</div>' : ''}
+          </div>
+        `;
       }
 
       const bossTypeObj = boss?.type ? typeByKey.get(boss.type) : null;
@@ -908,6 +1190,7 @@
           </div>
         </div>
         ${eventsHtml.length ? `<div class="story-events-row">${eventsHtml.join('')}</div>` : ''}
+        ${gauntletHtml}
         <div class="story-boss-box" data-role="boss-box"></div>
       `;
 
@@ -945,7 +1228,6 @@
       }
     }
 
-    // 3. 本章队伍变动摘要
     const changeBar = $('story-change-summary');
     if (changeBar) {
       if (item.replaced.length || (item.joined.length && ch.ch > 1)) {
@@ -968,11 +1250,9 @@
       }
     }
 
-    // 4. 渲染 6 人推荐队伍卡片（含清晰稀有度预警 + 内嵌亲民下位替代！）
     const teamGrid = $('story-team-grid');
     if (teamGrid) {
       teamGrid.replaceChildren();
-      const matchup = analyzeBossMatchup(item.team, item.boss);
       const counterByFinal = new Map((matchup?.counters || []).map((c) => [c.member.finalId, c.beats]));
 
       item.team.forEach((m, idx) => {
@@ -983,11 +1263,12 @@
         const isRare = Boolean(!m.locked && m.acq?.isRare);
         const hasFlags = Boolean(!m.locked && m.acq?.flags?.length);
         const beats = counterByFinal.get(m.finalId) || [];
+        const quadWarn = matchup?.quadWarnings?.get(m.finalId) || [];
+        const moveInfo = getCardMoveSummary(curPoke.id, ch.cap);
 
         const card = document.createElement('div');
         card.className = 'story-mon-card' + (m.locked ? ' locked' : '') + (isRare ? ' is-rare' : '') + (m.isNew && ch.ch > 1 ? ' is-new' : '');
 
-        // 顶部状态标签行
         const tagRow = document.createElement('div');
         tagRow.className = 'story-mon-tags';
         const statusTag = m.kind === 'starter'
@@ -1008,7 +1289,6 @@
         tagRow.innerHTML = `<span class="story-slot-idx">#${idx + 1}</span>${statusTag}${rareTag}${megaTag}`;
         card.appendChild(tagRow);
 
-        // 主体：精灵图 + 名称 + 进化状态 + 属性
         const head = document.createElement('div');
         head.className = 'story-mon-head';
         const spBtn = document.createElement('button');
@@ -1033,27 +1313,34 @@
         head.appendChild(titleCol);
         card.appendChild(head);
 
-        // 获取与进化说明
         const metaDiv = document.createElement('div');
         metaDiv.className = 'story-mon-meta';
         const srcText = m.acq?.source?.label || (m.kind === 'starter' ? '第1章开局自由选择' : m.kind === 'fossil' ? `第${reg.fossilChoice?.reviveCh}章化石复活` : '');
         const evoText = m.acq?.evoText || '';
+        const mvStr = moveInfo.moves.map((mv) => `${MOVE_ZH[mv.mv] || mv.mv}(${typeByKey.get(mv.type)?.name || mv.type}${mv.power})`).join('、');
+        const missStr = moveInfo.missingStab.map((ms) => `${typeByKey.get(ms.type)?.name || ms.type}招需Lv.${ms.lv}${ms.mvName}`).join('；');
         metaDiv.innerHTML = `
           ${srcText ? `<div><strong>📍 获取：</strong>${srcText}</div>` : ''}
           ${evoText ? `<div><strong>⬆️ 进化：</strong>${evoText}</div>` : ''}
+          ${mvStr ? `<div class="story-mon-moves"><strong>⚡ Lv.${ch.cap}主力招：</strong>${mvStr}${missStr ? ` <span class="story-miss-stab">（注：${missStr}）</span>` : ''}</div>` : ''}
           <div class="story-mon-note">${m.note}</div>
         `;
         card.appendChild(metaDiv);
 
-        // 本章克制高亮
         if (beats.length) {
           const beatDiv = document.createElement('div');
           beatDiv.className = 'story-mon-beats';
-          beatDiv.innerHTML = `⚔️ <strong>本章克制：</strong>${beats.map((b) => `${pokemonById.get(b.eid)?.name || ''}${b.bestHit >= 4 ? '(×4)' : '(×2)'}`).join('、')}`;
+          beatDiv.innerHTML = `⚔️ <strong>本章实机克制：</strong>${beats.map((b) => `${pokemonById.get(b.eid)?.name || ''}${b.bestHit >= 4 ? '(×4)' : '(×2)'}`).join('、')}`;
           card.appendChild(beatDiv);
         }
 
-        // 🚨 稀有 / 高难度预警 + 内嵌亲民下位替代（核心需求！）
+        if (quadWarn.length) {
+          const qDiv = document.createElement('div');
+          qDiv.className = 'story-mon-quadwarn';
+          qDiv.innerHTML = `🛡️ <strong>联防提醒：</strong>本章遇「${quadWarn.join('/')}」系有 ×4 弱点，靠自动替换交给抗性队友兜底！`;
+          card.appendChild(qDiv);
+        }
+
         if (!m.locked && (isRare || hasFlags || m.subs.length)) {
           if (isRare || hasFlags) {
             const warnBox = document.createElement('div');
@@ -1092,7 +1379,6 @@
       });
     }
 
-    // 5. 本章沿途值得顺路抓的新宝可梦
     const wildSec = $('story-wild-card');
     const wildGrid = $('story-wild-grid');
     if (wildSec && wildGrid) {
@@ -1130,7 +1416,6 @@
     }
   }
 
-  // 完整开荒路线总览（换队节点一目了然）
   function renderRoadmapView(reg, timeline) {
     const container = $('story-roadmap-list');
     if (!container) return;
@@ -1239,6 +1524,8 @@
     buildProgressionTimeline,
     getRecommendedFossil,
     analyzeBossMatchup,
+    getMoveOffenseTypesAtCap,
+    getCardMoveSummary,
   };
 
   init();

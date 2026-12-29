@@ -331,12 +331,33 @@ for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
             throw new Error(`Rare mon #${m.finalId} in ${rk} Ch${it.ch.ch} has no budget substitute`);
           }
         }
+        // Verify 0 phantom Lv.100 move claims in boss matchup!
+        if (it.boss?.team?.length) {
+          const mu = sandbox.PCStory.analyzeBossMatchup(it.team, it.boss, it.ch.cap, it.ch.gauntlet);
+          for (const c of mu?.counters || []) {
+            const curId = c.member.stage.currentId;
+            const unlockedTypes = new Set((sd.learnMoves?.[curId] || []).filter(x => x[0] <= it.ch.cap && x[2] >= 35).map(x => x[1]));
+            for (const b of c.beats) {
+              const eTypes = (pokeMap.get(b.eid)?.slots || []).map(sid => typeKeys.get(sid)).filter(Boolean);
+              let realBest = 1;
+              for (const rt of unlockedTypes) {
+                const row = sandbox.PC_WEIGHT_DATA.chart[rt] || {};
+                let mult = 1;
+                for (const et of eTypes) mult *= (row[et] ?? 1);
+                if (mult > realBest) realBest = mult;
+              }
+              if (realBest < 2) {
+                throw new Error(`Phantom move counter in ${rk} Ch${it.ch.ch}(Lv.${it.ch.cap}): #${curId} vs #${b.eid}`);
+              }
+            }
+          }
+        }
       }
       storyChecked++;
     }
   }
 }
-console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 modes =', storyChecked, 'progression paths verified (0 rare leaks, 0 missing substitutes)');
+console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 modes =', storyChecked, 'progression paths verified (0 rare leaks, 0 missing substitutes, 0 phantom Lv.100 moves)');
 
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);

@@ -297,11 +297,25 @@ for (const [rk, reg] of Object.entries(sd.regions)) {
   if (reg.fossilChoice) for (const o of reg.fossilChoice.options) { assertDexId(o.baseId, `story.${rk}.fossil`); assertDexId(o.finalId, `story.${rk}.fossil`); }
   for (const p of reg.pool) {
     assertDexId(p.finalId, `story.${rk}.pool`);
-    for (const sid of p.subs || []) assertDexId(sid, `story.${rk}.sub`);
+    if ((pokeMap.get(p.finalId)?.generation || 1) > reg.gen) {
+      throw new Error(`Cross-gen leak in ${rk}.pool: #${p.finalId} (Gen ${pokeMap.get(p.finalId)?.generation}) > Gen ${reg.gen}`);
+    }
+    for (const sid of p.subs || []) {
+      assertDexId(sid, `story.${rk}.sub`);
+      if ((pokeMap.get(sid)?.generation || 1) > reg.gen) {
+        throw new Error(`Cross-gen leak in ${rk}.sub: #${sid} (Gen ${pokeMap.get(sid)?.generation}) > Gen ${reg.gen}`);
+      }
+    }
   }
   for (const ch of reg.chapters) {
     for (const [bid] of ch.boss?.team || []) assertDexId(bid, `story.${rk}.ch${ch.ch}.boss`);
-    for (const w of ch.wildHighlights || []) { assertDexId(w.catchId, `story.${rk}.wild`); assertDexId(w.finalId, `story.${rk}.wild`); }
+    for (const w of ch.wildHighlights || []) {
+      assertDexId(w.catchId, `story.${rk}.wild`);
+      assertDexId(w.finalId, `story.${rk}.wild`);
+      if ((pokeMap.get(w.finalId)?.generation || 1) > reg.gen) {
+        throw new Error(`Cross-gen leak in ${rk}.ch${ch.ch}.wildHighlights: #${w.finalId} > Gen ${reg.gen}`);
+      }
+    }
   }
 }
 vm.runInNewContext(fs.readFileSync(path.join(root, 'js/story-guide.js'), 'utf8'), sandbox, { filename: 'js/story-guide.js' });
@@ -328,6 +342,9 @@ for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
       }
       for (const it of tl) {
         for (const m of it.team) {
+          if ((pokeMap.get(m.stage.currentId)?.generation || 1) > reg.gen || (pokeMap.get(m.finalId)?.generation || 1) > reg.gen) {
+            throw new Error(`Cross-gen team member #${m.stage.currentId}/#${m.finalId} leaked into ${rk} (Gen ${reg.gen}) Ch${it.ch.ch}`);
+          }
           if (budget && !m.locked && m.acq?.isRare) {
             throw new Error(`Budget mode leaked rare mon #${m.finalId} in ${rk} Ch${it.ch.ch}`);
           }
@@ -361,7 +378,7 @@ for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
     }
   }
 }
-console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 modes =', storyChecked, 'progression paths verified (0 rare leaks, 0 missing substitutes, 0 phantom Lv.100 moves)');
+console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 modes =', storyChecked, 'progression paths verified (0 rare leaks, 0 missing substitutes, 0 phantom Lv.100 moves, 0 cross-gen leaks)');
 
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);

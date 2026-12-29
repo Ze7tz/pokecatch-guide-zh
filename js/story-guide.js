@@ -224,8 +224,12 @@
     if (startIdx < 0) startIdx = 0;
 
     let curIdx = startIdx;
+    const maxGen = reg?.gen || 6;
     for (let i = startIdx + 1; i < chain.length; i++) {
       const step = chain[i];
+      // 严格尊重地区世代进化锁：前几世代无法进化出后续世代才新增的跨世代进化型（如三合一磁怪→自爆磁怪需神奥第4代）
+      const stepGen = pokemonById.get(step.id)?.generation || 1;
+      if (stepGen > maxGen) break;
       if (step.level && cap < step.level) break;
       if (step.item) {
         const free = reg?.freeItems?.[step.item];

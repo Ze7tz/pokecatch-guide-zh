@@ -176,6 +176,8 @@ for (const p of pokemon.filter(x => x.generation === 1 && x.finalEvolution).slic
 for (const id of [382, 73821, 383, 483, 484, 643, 644, 64601, 64602, 716, 717, 74451, 71811, 73761, 74601, 72481]) {
   mockBox[id] = { s: { rank: 5 } };
 }
+// v0.6.401 Arceus 1/day per-shininess regression: add 3 Shiny Arceus forms + 2 Normal Arceus forms
+for (const aid of [49301, 49316, 49317]) mockBox[aid] = { s: { rank: 5 }, n: { rank: 5 } };
 mockBox[103] = { s: { rank: 5 } }; // Exeggutor shiny ★5 (trap candidate for 1-opt saddle point in Volcanic)
 const mockStorage = new Map([
   ['pokecatch-zh-box-v2', JSON.stringify(mockBox)],
@@ -229,6 +231,15 @@ const highRankPicked = allPicks.filter(p => p.unit.rank === 5).length;
 if (highRankPicked < 10) {
   throw new Error(`Dispatch regression: only ${highRankPicked}/12 picks are ★5 powerhouses (picked IDs: ${allPicks.map(p => p.unit.id).join(',')})`);
 }
+// Verify v0.6.401 Arceus 1/day per-shininess & max 1 Arceus per team across all 4 bays
+const isArc = (id) => id === 493 || (id >= 49301 && id <= 49317);
+let arcS = 0, arcN = 0;
+for (const t of dispatchRes.teams) {
+  const tArcs = t.picks.filter(p => isArc(p.unit.id));
+  if (tArcs.length > 1) throw new Error('Illegal >1 Arceus in single Underground team: ' + tArcs.map(x => x.unit.unitKey).join(','));
+  for (const a of tArcs) { if (a.unit.shiny) arcS++; else arcN++; }
+}
+if (arcS > 1 || arcN > 1) throw new Error(`Arceus 1/day violation across 4 bays: shiny=${arcS}, normal=${arcN}`);
 const avgSimFloor = dispatchRes.teams.reduce((s, t) => s + (t.sim?.avg || 0), 0) / dispatchRes.teams.length;
 const volcOnly = sandbox.PCBox.computeOptimalDispatch(['volcanic'], 3).teams[0];
 const volcIds = volcOnly.picks.map(p => p.unit.id);

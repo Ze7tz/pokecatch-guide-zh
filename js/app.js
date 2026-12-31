@@ -33,8 +33,8 @@
     ['uncommon', ['罕见', 'var(--rarity-uncommon)']],
     ['common', ['普通', 'var(--rarity-common)']],
   ]);
-  // v0.6.2 至尊宝石仅存在 8 只传说超级所覆盖的 9 种属性
-  const SUPREME_TYPES = new Set(['psychic', 'fighting', 'dragon', 'flying', 'water', 'ground', 'fire', 'rock', 'fairy']);
+  // v0.6.401 至尊宝石扩展至全 18 属性（8 只传说超级 + 18 形态阿尔宙斯）；其中以下 9 属性可由至尊晶洞开出，其余 9 属性仅限阿尔宙斯精英掉落
+  const SUPREME_GEODE_TYPES = new Set(['psychic', 'fighting', 'dragon', 'flying', 'water', 'ground', 'fire', 'rock', 'fairy']);
   const ACTIVITIES = new Map([
     ['boss', ['Boss 战', 'B']],
     ['underground', ['地下探险', '地']],
@@ -53,7 +53,7 @@
   const numPct = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   const numSign = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0, signDisplay: 'exceptZero' });
 
-  // 解析 879 条宝可梦数据（1–6 世代 + 50 超级进化 · v0.6.23 稀有度同步）
+  // 解析 880 条宝可梦数据（1–6 世代 + 50 超级进化 + 18 阿尔宙斯 · v0.6.401 数值与稀有度同步）
   const pokemon = (window.PC_DEX || []).map((row) => {
     const [id, zh, en, fr, slug, gen, slots, stats, finalEvo, gemRarity, spriteBounds, baseId, legendary, spriteId, isMega] = row;
     const bst = stats.reduce((a, b) => a + b, 0);
@@ -658,7 +658,7 @@
   }
 
   function renderBoard() {
-    const cols = TYPES.filter((t) => !hiddenTypes.has(t.key) && (rarity !== 'supreme' || SUPREME_TYPES.has(t.key)));
+    const cols = TYPES.filter((t) => !hiddenTypes.has(t.key));
     const boardCells = rankings.get(`${rarity}/${activity}`) || new Map();
 
     const thead = document.createElement('thead');
@@ -807,11 +807,11 @@
     for (const btn of $('activity-nav').querySelectorAll('button')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.activity === activity));
     }
-    const currencyTitle = rarity === 'supreme' ? '✨ 至尊宝石梯度表（8 只传说超级 · 9 属性）' : `${RARITIES.get(rarity)[0]}宝石梯度表`;
+    const currencyTitle = rarity === 'supreme' ? '✨ 至尊宝石梯度表（8 传说超级 + 18 阿尔宙斯 · 全 18 属性）' : `${RARITIES.get(rarity)[0]}宝石梯度表`;
     $('board-title').textContent = `${currencyTitle} · ${ACTIVITIES.get(activity)[0]}`;
     $('board-subtitle').textContent = rarity === 'supreme'
-      ? 'v0.6.2 新规：至尊宝石（原蛋白石）仅用于 8 只传说超级进化，且只存在超能力/格斗/龙/飞行/水/地面/火/岩石/妖精 9 种属性。'
-      : '点击任意宝可梦查看详细数据与招式；点击属性表头可查看攻防克制表（稀有/罕见池已同步 v0.6.23 非传说超级与最新稀有度）。';
+      ? 'v0.6.401 新规：全部 18 形态阿尔宙斯已升格至尊稀有度（与 8 只传说超级共 26 形态）。其中超/斗/龙/飞/水/地/火/岩/妖 9 种属性可开至尊晶洞获取，其余 9 种属性目前仅由阿尔宙斯精英团战（6 周轮换）掉落。'
+      : '点击任意宝可梦查看详细数据与招式；点击属性表头可查看攻防克制表（已同步 v0.6.401 种族值、进化招式、动态威力规则与全 64 只精英 V Boss 实机评分）。';
     renderWeightControls();
     renderSelectionBar();
     renderBoard();
@@ -1650,7 +1650,7 @@
             <th>借用需求</th>
             <th>单日总层数</th>
             <th>场均层数</th>
-            <th>相对 v0.6.332 旧解</th>
+            <th>相对旧版基准</th>
             <th>日均直接碎片</th>
             <th>日均至尊晶洞</th>
           </tr>
@@ -2581,7 +2581,8 @@
         `原始实战分：${num2.format(curScore.score)}`,
       ];
       if (activity === 'boss' && em) {
-        parts.push(`前12优势Boss均伤：${numInt.format(em.top12)}`);
+        parts.push(`前12优势Boss血量贡献：${num2.format(em.top12 * 100)}%`);
+        parts.push(`全64均贡献：${num2.format(em.allAvg * 100)}%`);
         if (em.dotAvg > 0) parts.push(`灼伤/毒DOT均值：${numInt.format(em.dotAvg)}`);
         if (em.immCount > 0) parts.push(`高抗/免疫对位：${em.immCount}只`);
       } else if (activity === 'tower' && em) {
@@ -2635,6 +2636,19 @@
     renderDialogUnderground(id);
 
     // 100 级招式表
+    const MOVE_RULE_ZH = {
+      'eruption': '随自身HP比例(最高150)',
+      'water-spout': '随自身HP比例(最高150)',
+      'crush-grip': '随目标HP比例(最高120)',
+      'flail': '残血最高200',
+      'reversal': '残血最高200',
+      'hex': '目标异常×2',
+      'venoshock': '目标中毒×2',
+      'brine': '目标半血以下×2',
+      'facade': '自身异常×2且无视灼伤降攻',
+      'wake-up-slap': '目标睡眠×2并打醒',
+      'smelling-salts': '目标麻痹×2并治愈',
+    };
     const moves = weightData.profiles[id]?.[4] || [];
     $('dlg-moves-count').textContent = `共 ${moves.length} 个进攻招式`;
     const mList = $('dlg-moves-list');
@@ -2655,6 +2669,7 @@
         `有效命中 ${numInt.format(acc)}%`,
       ];
       if (status) meta.push(`附加${STATUS_ZH[status[0]] || status[0]} ${num2.format(status[1])}%`);
+      if (MOVE_RULE_ZH[moveKey]) meta.push(`⚡ ${MOVE_RULE_ZH[moveKey]}`);
       li.append(top, el('div', meta.join(' · '), 'move-meta'));
       mList.append(li);
     }
@@ -2740,8 +2755,8 @@
     zygarde: { title: '基格尔德细胞刷取攻略（v0.6.22）· 高清原图', src: guides.zygardeCellsGuide.image },
     invest: { title: '稀有 & 罕见升阶优先榜（v0.6.33 · 满配 Top 10）· 高清原图', src: guides.investmentTiers.image },
     undergroundRank5: { title: '地下探险六区模拟榜（v0.6.251 · Rank 5 含妖精阿尔宙斯与远古区妖精敌池）· 高清原图', src: guides.undergroundGuideRank5.image },
-    undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.35 实机 12 主题终局 10 队最优解）', src: guides.undergroundOneMap.image },
-    undergroundStartFaq: { title: '地下探险起始层数选择指南（12/16 旧速度原图对照 · 页面数据已更新为 v0.6.35 新凿岩速度）', src: guides.undergroundStartFloorFaq.image },
+    undergroundOneMap: { title: '地下通道挖矿一图流（社区早期原图对照 · 页面已升级为 v0.6.401 实机 12 主题终局 10 队最优解）', src: guides.undergroundOneMap.image },
+    undergroundStartFaq: { title: '地下探险起始层数选择指南（12/16 旧版原图对照 · 页面数据已更新为 v0.6.401 无果增产 + 250F+ 至尊晶洞提权）', src: guides.undergroundStartFloorFaq.image },
     underground: { title: '地下探险六区模拟榜（v0.5.19 · Rank 0 历史榜）· 高清原图', src: guides.undergroundGuide.image },
     farming: { title: '自动重放挂机刷取攻略（v0.6.2 历史原图对照 · 页面数据已更新至 v0.6.35 实机实测）', src: guides.farmingGuide.image },
     rankUpCandy: { title: '升阶吃糖策略指南（大号经验糖果 vs 神奇糖果 · 12/18）· 高清原图', src: guides.rankUpCandyGuide.image },

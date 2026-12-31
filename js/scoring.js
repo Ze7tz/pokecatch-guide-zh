@@ -1,10 +1,11 @@
 'use strict';
 
-// PokéCatch 真实游戏引擎评分系统 v2（基于 v0.6.35 本体源码 app.js 机制）
+// PokéCatch 真实游戏引擎评分系统 v3（基于 v0.6.401 本体源码 app.js 机制）
 // - 线性 HP 公式：floor((2*HP + 110) * mult * 2.5 * 1.1)
-// - Boss 战：对接 64 只真实终局传说/超级团战 Boss，复现源码 Hs() 乘法输出×生存 + 真实 1/60 灼伤/中毒 DOT
-// - 对战塔：对接 332 只真实终局敌池（高楼层 Top 80），评估跨层不回血平均战损 + 先手秒杀免伤 + 真实防御抗性
-// - 地下探险：对接 v0.6.35 12 大主题真实 1–6 世代野怪池 + 每 10 层 2× 神奥 Top 10 守卫池，结合 autoSwitch 联防专精收益
+// - 动态威力规则：实装 v0.6.401 POWER_HP（喷火/喷水/捏碎/抓狂/起死回生）与 POWER_IF（盐水/祸不单行/毒液冲击/硬撑）
+// - Boss 战：对接 64 只真实终局传说/超级团战 Boss 精英 V 独立 HP×Power 系数，复现源码乘法输出×生存 + 真实 1/60 灼伤/中毒 DOT 与 0.60 异常抗性
+// - 对战塔：对接 v0.6.401 重排 332 只终局敌池（高楼层 Top 80，计入 201+ 层异色 +15% 强化），评估跨层不回血平均战损 + 先手秒杀免伤 + 防御抗性
+// - 地下探险：对接 12 大主题真实 1–6 世代野怪池 + 每 10 层 2× 神奥 Top 10 守卫池，结合 autoSwitch 联防专精收益
 // 种族值顺序：HP(0), 攻击(1), 防御(2), 特攻(3), 特防(4), 速度(5)
 (function (global) {
   const defaultWeights = {
@@ -133,23 +134,36 @@
     return m > 4 ? 4 : m < 0 ? 0 : m;
   }
 
-  // 压缩招式池：按 (属性Idx, 物/特) 保留期望威力最高招式，预计算 STAB 与状态码
+  // 压缩招式池：按 (属性Idx, 物/特) 保留期望威力最高招式，预计算 STAB、状态码与 v0.6.401 动态威力规则
   // statusCode: 0=none, 1=burn, 2=poison, 3=freeze, 4=paralysis, 5=sleep
+  // condMode: 0=none, 1=hex(any status x2), 2=venoshock(poison x2)
   const ST_CODE = { burn: 1, poison: 2, freeze: 3, paralysis: 4, sleep: 5 };
+  function dynamicPowerFactor(slug, mode) {
+    if (slug === 'eruption' || slug === 'water-spout') return mode === 'boss' ? 0.60 : 0.75;
+    if (slug === 'crush-grip') return mode === 'boss' ? 0.60 : 0.75;
+    if (slug === 'flail' || slug === 'reversal') return mode === 'boss' ? 1.65 : 1.25;
+    if (slug === 'brine') return mode === 'boss' ? 1.50 : 1.35;
+    if (slug === 'facade') return 1.08;
+    return 1;
+  }
   const compactMoveCache = new WeakMap();
-  function getCompactMoves(profileMoves, ownerT0, ownerT1) {
+  function getCompactMoves(profileMoves, ownerT0, ownerT1, mode = '1v1') {
     let byOwner = compactMoveCache.get(profileMoves);
-    const ownerKey = ownerT0 * 32 + (ownerT1 + 1);
+    const modeBit = mode === 'boss' ? 1 : 0;
+    const ownerKey = (ownerT0 * 32 + (ownerT1 + 1)) * 2 + modeBit;
     if (byOwner && byOwner.has(ownerKey)) return byOwner.get(ownerKey);
     const bestByKey = new Map();
     for (let i = 0; i < profileMoves.length; i++) {
       const m = profileMoves[i];
-      const power = m[2];
+      const basePower = m[2];
       const acc = m[3];
-      if (power <= 0 || acc <= 0) continue;
+      if (basePower <= 0 || acc <= 0) continue;
       const tIdx = TYPE_IDX[m[0]];
       if (tIdx === undefined) continue;
+      const slug = m[5] || '';
+      const power = basePower * dynamicPowerFactor(slug, mode);
       const isPhys = m[1] === 1;
+      const condMode = slug === 'hex' ? 1 : slug === 'venoshock' ? 2 : 0;
       const k = tIdx * 2 + (isPhys ? 1 : 0);
       const effPow = power * acc * 0.01;
       const prev = bestByKey.get(k);
@@ -166,6 +180,7 @@
           dmgFactor: stab * (acc * 0.01) * 0.925,
           stCode: st ? (ST_CODE[st[0]] || 0) : 0,
           stProb: st ? ((acc * 0.01) * (st[1] * 0.01)) : 0,
+          condMode,
         });
       }
     }
@@ -281,11 +296,11 @@
       dexById.set(d[0], { id: d[0], name: d[1], stats: d[7], types, t0, t1 });
     }
 
-    const buildFoe = (id, mult = 1, hpMult = 1, burstMove = null) => {
+    const buildFoe = (id, mult = 1, hpMult = 1, burstMove = null, powerMult = 1, moveMode = '1v1') => {
       const info = dexById.get(id);
       const prof = data.profiles[id];
       if (!info || !prof) return null;
-      const moves = getCompactMoves(prof[4], info.t0, info.t1);
+      const moves = getCompactMoves(prof[4], info.t0, info.t1, moveMode);
       const stats = calcRealStats(info.stats, mult, null, hpMult);
       const stabMoves = moves.filter((m) => m.tIdx === info.t0 || m.tIdx === info.t1).sort((a, b) => a.power - b.power);
       const counterMove = stabMoves.length ? stabMoves[stabMoves.length >> 1] : (moves[0] || null);
@@ -314,19 +329,26 @@
         counterMove,
         burstMove: burstObj,
         hpMult,
+        powerMult,
         bst: info.stats[0] + info.stats[1] + info.stats[2] + info.stats[3] + info.stats[4] + info.stats[5],
       };
     };
 
     const bosses = [];
-    for (const [id, burst, hpMult] of eng.bosses || []) {
-      const b = buildFoe(id, R5_MULT, hpMult || 6, burst);
-      if (b) bosses.push(b);
+    for (const row of eng.bosses || []) {
+      const [id, burst, hpMult, powerMult, chromaHp, chromaPower] = row;
+      const b = buildFoe(id, R5_MULT, hpMult || 6, burst, powerMult ?? 1, 'boss');
+      if (b) {
+        b.chromaHp = chromaHp ?? b.hpMult;
+        b.chromaPower = chromaPower ?? b.powerMult;
+        bosses.push(b);
+      }
     }
 
     const towerFoes = [];
+    const towerMult = R5_MULT * (1 + (eng.towerShiny?.stat || 0));
     for (const id of (eng.towerFoes || []).slice(0, 80)) {
-      const f = buildFoe(id, R5_MULT, 1);
+      const f = buildFoe(id, towerMult, 1, null, 1, '1v1');
       if (f) towerFoes.push(f);
     }
 
@@ -357,6 +379,7 @@
       towerFoes,
       ugZones,
       statusMoves,
+      eliteCfg: eng.eliteCfg || { hurt5: 60, resist5: 0.60 },
       singleMap: eng.singleMap || {},
       teamApart: eng.teamApart || [],
     };
@@ -420,6 +443,8 @@
     const bosses = env.bosses;
     const flatChart = env.flatChart;
     const statusOnly = id != null ? (env.statusMoves[id] || null) : null;
+    const hurt5 = env.eliteCfg?.hurt5 || 60;
+    const resist5 = env.eliteCfg?.resist5 ?? 0.60;
     const n = bosses.length;
     const vals = new Float64Array(n);
     let dotSum = 0;
@@ -428,7 +453,7 @@
     for (let i = 0; i < n; i++) {
       const b = bosses[i];
       const myRes = fastExpectedDpt(myStats, myMoves, b.stats, b.t0, b.t1, flatChart);
-      const myDpt = myRes.dpt;
+      let myDpt = myRes.dpt;
 
       const regDpt = fastExpectedDptNum(b.stats, b.moves, myStats, myT0, myT1, flatChart);
       let counterDpt = regDpt;
@@ -447,31 +472,52 @@
           burstDpt = (0.84 * bm.power * (bm.isPhys ? b.stats.atk : b.stats.spa) / (bm.isPhys ? myStats.def : myStats.spd) + 2) * be * bm.dmgFactor;
         }
       }
-      const bossDpt = regDpt / 6 + 0.30 * counterDpt + 0.75 * burstDpt;
+      // v0.6.401 精英 V 独立攻击倍率 b.powerMult（由克希/谢米等高倍率 Boss 压迫感实装）
+      const bossDpt = (regDpt / 6 + 0.30 * counterDpt + 0.75 * burstDpt) * (b.powerMult ?? 1);
       if (bossDpt < 15) immCount++;
       const survivalTurns = Math.min(24, myStats.hp / Math.max(1, bossDpt));
 
-      // 真实灼伤/中毒 DOT（6v1 队内单名队员的边际贡献：约占全队 DOT 收益 1/6 ~ 0.18）
+      // 真实灼伤/中毒 DOT（6v1 队内单名队员的边际贡献）+ 祸不单行/毒液冲击协同
       let dotProb = 0;
+      let poisonProb = 0;
       const canBurn = b.t0 !== FIRE_IDX && b.t1 !== FIRE_IDX;
       const canPoison = b.t0 !== POISON_IDX && b.t1 !== POISON_IDX && b.t0 !== STEEL_IDX && b.t1 !== STEEL_IDX;
-      if (statusOnly && ((statusOnly.code === 1 && canBurn) || (statusOnly.code === 2 && canPoison))) {
-        if (effFlat(flatChart, statusOnly.tIdx, b.t0, b.t1) > 0) dotProb += 0.30 * statusOnly.prob;
+      if (statusOnly && effFlat(flatChart, statusOnly.tIdx, b.t0, b.t1) > 0) {
+        if (statusOnly.code === 1 && canBurn) dotProb += 0.30 * statusOnly.prob;
+        else if (statusOnly.code === 2 && canPoison) {
+          dotProb += 0.30 * statusOnly.prob;
+          poisonProb += 0.30 * statusOnly.prob;
+        }
       }
       const mm = myRes.move;
-      if (mm && ((mm.stCode === 1 && canBurn) || (mm.stCode === 2 && canPoison))) {
-        dotProb += (statusOnly ? 0.70 : 1.0) * mm.stProb;
+      if (mm) {
+        if (mm.stCode === 1 && canBurn) dotProb += (statusOnly ? 0.70 : 1.0) * mm.stProb;
+        else if (mm.stCode === 2 && canPoison) {
+          const p = (statusOnly ? 0.70 : 1.0) * mm.stProb;
+          dotProb += p;
+          poisonProb += p;
+        }
       }
-      let dotVal = 0;
+      const bossTotalHp = Math.max(1, b.stats.hp * 4.5);
+      let dotFrac = 0;
+      let statusUptime = 0;
       if (dotProb > 0) {
-        const effP = dotProb * 0.60;
-        const uptime = (4 * effP) / (4 * effP + 1);
-        // Boss 单回合 DOT = b.stats.hp * 4.5 / 60，折算到单个队员槽位权重 0.16
-        dotVal = (b.stats.hp * 4.5 / 60) * uptime * survivalTurns * 0.16;
-        dotSum += dotVal;
+        const effP = dotProb * resist5;
+        statusUptime = (4 * effP) / (4 * effP + 1);
+        // Boss 单回合 DOT = 1/hurt5 总血量，折算到单个队员槽位权重 0.16
+        dotFrac = (1 / hurt5) * statusUptime * survivalTurns * 0.16;
+        dotSum += dotFrac * bossTotalHp;
+      }
+      // 祸不单行(condMode=1) / 毒液冲击(condMode=2) 在自身挂状态后的期望增伤
+      if (mm && mm.condMode) {
+        const synUp = mm.condMode === 2
+          ? (poisonProb > 0 ? (4 * poisonProb * resist5) / (4 * poisonProb * resist5 + 1) : 0)
+          : statusUptime;
+        if (synUp > 0) myDpt *= (1 + synUp);
       }
 
-      vals[i] = myDpt * survivalTurns + dotVal;
+      // 归一化为“单槽对本 Boss 总血量的贡献占比”（单 Boss 上限 50%，防止极低血 Boss 主导全榜；与官方 ELITE_WORTH Spearman 相关 0.92）
+      vals[i] = Math.min(0.50, (myDpt * survivalTurns) / bossTotalHp + dotFrac);
     }
 
     vals.sort(); // ascending
@@ -485,7 +531,7 @@
     // 兼顾 12 个优势 Boss 对位（65%）与全 64 Boss 泛用度（35%）
     const rawScore = 0.65 * top12 + 0.35 * allAvg;
     return {
-      score: Math.sqrt(Math.max(0, rawScore)) * 2.2,
+      score: Math.sqrt(Math.max(0, rawScore)) * 450,
       top12,
       allAvg,
       dotAvg: dotSum / Math.max(1, n),
@@ -619,7 +665,7 @@
     const { damageByType, ...moveScore } = moveScoreObj;
     const t0 = TYPE_IDX[defendingTypes[0]] ?? 0;
     const t1 = defendingTypes[1] ? (TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
-    const compactMoves = getCompactMoves(profile[4], t0, t1);
+    const compactMoves = getCompactMoves(profile[4], t0, t1, activity === 'boss' ? 'boss' : '1v1');
     const myStats = calcRealStats(stats, R5_MULT, weights, 1);
     const linTank = myStats.hp * ((myStats.def + myStats.spd) / 2) / 14000;
     const offProxy = moveScore.kitDamage / 130;

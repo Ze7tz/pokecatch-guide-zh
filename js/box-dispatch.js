@@ -1,9 +1,10 @@
 'use strict';
 
-// 💻 宝可梦电脑 + 🤖 地下探险协同派遣引擎 v2（基于 v0.6.35 源码 12 主题实机 autoSwitch 模型）
-// 严格遵循 PokéCatch v0.6.35 源码规则：
+// 💻 宝可梦电脑 + 🤖 地下探险协同派遣引擎 v3（基于 v0.6.401 源码 12 主题实机 autoSwitch 模型）
+// 严格遵循 PokéCatch v0.6.401 源码规则：
 // - 全员（含传说、洛托姆、超级进化）可分别拥有 1 只普通个体(n) + 1 只异色个体(s)，Rank(★0–★5) 独立养成
 // - 异色加成按所属地区异色图鉴完成度计算：每满 10% +2%，最高 +20%（×1.00 ~ ×1.20）
+// - v0.6.401 阿尔宙斯新规：全 18 形态共享每日 1 次出勤（普通/异色分开计次）、每队最多 1 只阿尔宙斯、进洞后对每只对手自动切换已拥有的同色最优石板形态、每满 1 形态 ★5 全阿尔宙斯 +1%（全 18 形态 ★5 共 +20%，与闪光图鉴乘算）
 // - 严格校验源码硬规则：每队最多 1 只超级、TEAM_APART（莱希拉姆↔焰白/捷克罗姆↔暗黑互斥）、single 多形态唯一
 // - 3 人小队协同模型：复现源码 autoSwitch Oa(ally, foe) 选人换人逻辑 + 3 血条负载均衡 + 2× 神奥守卫池验算
 // - 默认软优先拆分同物种（仅当收益确实更高时允许同队），亦支持勾选「严禁同物种同队」
@@ -432,9 +433,40 @@
   }
 
   // ==================== 真实引擎单卡评估与对位向量缓存 ====================
+  function isArceusId(id) {
+    return id === 493 || (id >= 49301 && id <= 49317);
+  }
+
+  function dispatchSlotKey(u) {
+    return isArceusId(u.id) ? (u.shiny ? 'arceus:s' : 'arceus:n') : u.unitKey;
+  }
+
+  function isUnitExcluded(id, variant) {
+    if (excludedUnitKeys.has(`${id}:${variant}`)) return true;
+    if (isArceusId(id)) {
+      for (const k of excludedUnitKeys) {
+        const idx = k.lastIndexOf(':');
+        if (idx > 0 && k.slice(idx + 1) === variant && isArceusId(Number(k.slice(0, idx)))) return true;
+      }
+    }
+    return false;
+  }
+
+  // v0.6.401 阿尔宙斯神格加成：电脑中每拥有 1 个 ★5 阿尔宙斯形态（不限普通/异色）+1%，集齐全部 18 形态 ★5 直接 +20%
+  function getArceusGodStatBonus() {
+    let count = 0;
+    const ids = [493, 49301, 49302, 49303, 49304, 49305, 49306, 49307, 49308, 49309, 49310, 49311, 49312, 49313, 49314, 49315, 49316, 49317];
+    for (let i = 0; i < ids.length; i++) {
+      const rec = box[ids[i]];
+      if (rec && ((rec.n && rec.n.rank >= 5) || (rec.s && rec.s.rank >= 5))) count++;
+    }
+    return count >= 18 ? 0.20 : count * 0.01;
+  }
+
   function getMultiplier(rank, shiny, entry = null) {
     const sFactor = shiny ? (entry ? getShinyBonusFactor(entry) : 1.10) : 1.00;
-    return sFactor * Math.pow(1.15, rank);
+    const godFactor = entry && isArceusId(entry.id) ? (1 + getArceusGodStatBonus()) : 1.00;
+    return sFactor * godFactor * Math.pow(1.15, rank);
   }
 
   function getEnv() {
@@ -531,15 +563,13 @@
       const entry = pokemonById.get(id);
       if (!entry) continue;
       if (rec.n) {
-        const key = `${id}:n`;
-        if (ignoreExcluded || !excludedUnitKeys.has(key)) {
+        if (ignoreExcluded || !isUnitExcluded(id, 'n')) {
           const ev = evaluatePokemonForUnderground(entry, rec.n.rank, false);
           if (ev) units.push(ev);
         }
       }
       if (rec.s && canHaveShiny(entry)) {
-        const key = `${id}:s`;
-        if (ignoreExcluded || !excludedUnitKeys.has(key)) {
+        if (ignoreExcluded || !isUnitExcluded(id, 's')) {
           const ev = evaluatePokemonForUnderground(entry, rec.s.rank, true);
           if (ev) units.push(ev);
         }
@@ -549,10 +579,29 @@
   }
 
   // 为指定活跃区域预计算每个个体的完整 wild + 2×guard 对位向量（供 autoSwitch 协同与蒙特卡洛共用）
+  // v0.6.401：阿尔宙斯进洞时自动读取同色已拥有的全部石板形态，对每只对手取最优切换形态对位
   function attachZoneMatchups(units, zoneKeys) {
     const env = getEnv();
     if (!env) return;
     const flatChart = env.flatChart;
+    const arceusIds = [493, 49301, 49302, 49303, 49304, 49305, 49306, 49307, 49308, 49309, 49310, 49311, 49312, 49313, 49314, 49315, 49316, 49317];
+    const arceusFacesByVar = { n: null, s: null };
+    const getArceusFaces = (variant) => {
+      if (arceusFacesByVar[variant]) return arceusFacesByVar[variant];
+      const list = [];
+      for (let i = 0; i < arceusIds.length; i++) {
+        const aid = arceusIds[i];
+        const rec = box[aid];
+        if (!rec || !rec[variant]) continue;
+        const e = pokemonById.get(aid);
+        if (!e) continue;
+        const ev = evaluatePokemonForUnderground(e, rec[variant].rank, variant === 's');
+        if (ev) list.push(ev);
+      }
+      arceusFacesByVar[variant] = list;
+      return list;
+    };
+
     for (const zk of zoneKeys) {
       const pool = env.ugZones[zk];
       if (!pool) continue;
@@ -561,28 +610,40 @@
       for (let uIdx = 0; uIdx < units.length; uIdx++) {
         const u = units[uIdx];
         if (u.matchups[zk]) continue;
+        const faces = isArceusId(u.id) ? getArceusFaces(u.variant) : null;
+        const activeFaces = faces && faces.length > 1 ? faces : [u];
         const wOa = new Float32Array(W);
         const wWear = new Float32Array(W);
         for (let i = 0; i < W; i++) {
-          const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool.wild[i], flatChart, 0.9);
-          wOa[i] = m.oa;
-          wWear[i] = m.wear;
+          let bestM = null;
+          for (let fi = 0; fi < activeFaces.length; fi++) {
+            const f = activeFaces[fi];
+            const m = scoring.fast1v1Metrics(f.realStats, f.t0, f.t1, f.moves, pool.wild[i], flatChart, 0.9);
+            if (!bestM || m.oa > bestM.oa) bestM = m;
+          }
+          wOa[i] = bestM.oa;
+          wWear[i] = bestM.wear;
         }
         const gOa = new Float32Array(G);
         const gWear = new Float32Array(G);
         const gCap = new Float32Array(G);
         for (let j = 0; j < G; j++) {
-          const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool.guard[j], flatChart, 0.9);
-          gOa[j] = m.oa;
-          gWear[j] = m.wear;
-          gCap[j] = Math.pow(2, Math.max(-4, Math.min(3, m.oa)));
+          let bestM = null;
+          for (let fi = 0; fi < activeFaces.length; fi++) {
+            const f = activeFaces[fi];
+            const m = scoring.fast1v1Metrics(f.realStats, f.t0, f.t1, f.moves, pool.guard[j], flatChart, 0.9);
+            if (!bestM || m.oa > bestM.oa) bestM = m;
+          }
+          gOa[j] = bestM.oa;
+          gWear[j] = bestM.wear;
+          gCap[j] = Math.pow(2, Math.max(-4, Math.min(3, bestM.oa)));
         }
         u.matchups[zk] = { wOa, wWear, gOa, gWear, gCap };
       }
     }
   }
 
-  // ==================== 源码硬规则校验（v0.6.292 TEAM_APART + single + 1 Mega） ====================
+  // ==================== 源码硬规则校验（v0.6.401 TEAM_APART + single + 1 Mega + 1 Arceus） ====================
   function isTeamApartConflict(idA, idB, env) {
     const pairs = env?.teamApart || [[643, [64602]], [644, [64601]]];
     for (let i = 0; i < pairs.length; i++) {
@@ -594,6 +655,7 @@
 
   function isValidTeam(teamUnits, env, noDupSpecies = false) {
     let megaCount = 0;
+    let arceusCount = 0;
     const singles = new Set();
     const species = noDupSpecies ? new Set() : null;
     const singleMap = env?.singleMap || {};
@@ -602,6 +664,10 @@
       if (u.entry.isMega) {
         megaCount++;
         if (megaCount > 1) return false;
+      }
+      if (isArceusId(u.id)) {
+        arceusCount++;
+        if (arceusCount > 1) return false;
       }
       const sg = singleMap[u.id];
       if (sg) {
@@ -946,7 +1012,7 @@
     }
     attachZoneMatchups([...candidateMap.values()], activeZoneKeys);
 
-    // 1. 轮转贪心初始化：按最大边际协同增益逐位填充各队
+    // 1. 轮转贪心初始化：按最大边际协同增益逐位填充各队（v0.6.401 阿尔宙斯全 18 形态按普通/异色各限 1 席）
     const bayMembers = activeZoneKeys.map(() => []);
     const used = new Set();
     for (let round = 0; round < perBayCount; round++) {
@@ -961,7 +1027,7 @@
         const cands = shortlists[bi].length ? shortlists[bi] : units;
         for (let ci = 0; ci < cands.length; ci++) {
           const u = cands[ci];
-          if (used.has(u.unitKey)) continue;
+          if (used.has(dispatchSlotKey(u))) continue;
           const nextTeam = [...cur, u];
           if (!isValidTeam(nextTeam, env, strictNoDupSpecies)) continue;
           const gain = evalTeamSynergy(nextTeam, zk, env, softDupPenalty).score - curScore;
@@ -972,7 +1038,7 @@
           attachZoneMatchups(units, activeZoneKeys);
           for (let ci = 0; ci < units.length; ci++) {
             const u = units[ci];
-            if (used.has(u.unitKey)) continue;
+            if (used.has(dispatchSlotKey(u))) continue;
             const nextTeam = [...cur, u];
             if (!isValidTeam(nextTeam, env, strictNoDupSpecies)) continue;
             const gain = evalTeamSynergy(nextTeam, zk, env, softDupPenalty).score - curScore;
@@ -981,7 +1047,7 @@
         }
         if (bestU) {
           cur.push(bestU);
-          used.add(bestU.unitKey);
+          used.add(dispatchSlotKey(bestU));
         }
       }
     }
@@ -998,11 +1064,14 @@
         const cands = shortlists[bi];
         for (let pos = 0; pos < cur.length; pos++) {
           const oldU = cur[pos];
+          const oldSlot = dispatchSlotKey(oldU);
           let bestSwap = null;
           let bestScore = bayScores[bi] + 1e-6;
           for (let ci = 0; ci < cands.length; ci++) {
             const candU = cands[ci];
-            if (used.has(candU.unitKey)) continue;
+            const candSlot = dispatchSlotKey(candU);
+            if (candSlot !== oldSlot && used.has(candSlot)) continue;
+            if (candU.unitKey === oldU.unitKey) continue;
             cur[pos] = candU;
             if (isValidTeam(cur, env, strictNoDupSpecies)) {
               const sc = evalTeamSynergy(cur, zk, env, softDupPenalty).score;
@@ -1011,8 +1080,8 @@
           }
           if (bestSwap) {
             cur[pos] = bestSwap;
-            used.delete(oldU.unitKey);
-            used.add(bestSwap.unitKey);
+            used.delete(oldSlot);
+            used.add(dispatchSlotKey(bestSwap));
             bayScores[bi] = bestScore;
             improved = true;
           } else {
@@ -1029,7 +1098,7 @@
         const pool = [];
         for (let ci = 0; ci < shortlists[bi].length && pool.length < 18; ci++) {
           const u = shortlists[bi][ci];
-          if (!used.has(u.unitKey)) pool.push(u);
+          if (!used.has(dispatchSlotKey(u))) pool.push(u);
         }
         if (pool.length < 2) continue;
 
@@ -1044,6 +1113,7 @@
               for (let b = a + 1; b < pool.length; b++) {
                 const cb = pool[b];
                 if (ca.entry.isMega && cb.entry.isMega) continue;
+                if (dispatchSlotKey(ca) === dispatchSlotKey(cb)) continue;
                 cur[p2] = cb;
                 if (isValidTeam(cur, env, strictNoDupSpecies)) {
                   const sc = evalTeamSynergy(cur, zk, env, softDupPenalty).score;
@@ -1060,12 +1130,12 @@
         }
         if (bestPair) {
           const [p1, p2, ca, cb] = bestPair;
-          used.delete(cur[p1].unitKey);
-          used.delete(cur[p2].unitKey);
+          used.delete(dispatchSlotKey(cur[p1]));
+          used.delete(dispatchSlotKey(cur[p2]));
           cur[p1] = ca;
           cur[p2] = cb;
-          used.add(ca.unitKey);
-          used.add(cb.unitKey);
+          used.add(dispatchSlotKey(ca));
+          used.add(dispatchSlotKey(cb));
           bayScores[bi] = bestScore;
           improved = true;
         }

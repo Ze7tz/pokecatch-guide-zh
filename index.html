@@ -16,7 +16,7 @@
         <div class="brand-logo" aria-hidden="true">💎</div>
         <div>
           PokéCatch 简体中文攻略站
-          <span class="brand-sub">v0.6.354 在线 / 离线通用版 · 实机引擎评分 v2 · 880 形态全图鉴</span>
+          <span class="brand-sub">v0.6.401 在线 / 离线通用版 · 实机引擎评分 v3 · 880 形态全图鉴</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -63,8 +63,8 @@
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.35 实机引擎算法 v2 · 12 主题 · 880 形态</span></h1>
-            <p class="hero-desc">基于开源 v0.6.35 游戏本体战斗引擎全面重构：采用真实线性 HP 公式、64 只终局 Boss 乘法输出×生存模型、332 只对战塔跨层战损模型，以及地下 12 主题真实野怪 + 2× 神奥守卫池与 autoSwitch 联防评分，已同步超级大嘴娃/恰雷姆与卡洛斯传说专属招式平衡调整。</p>
+            <h1>💎 PokéCatch 宝石梯队与实时评分器 <span class="version-pill">v0.6.401 实机引擎算法 v3 · 12 主题 · 880 形态</span></h1>
+            <p class="hero-desc">已同步 v0.6.401 游戏本体数据与战斗引擎：实装全 64 只精英 V Boss 独立 HP×Power 系数与 %血量贡献模型（与游戏内置 ELITE_WORTH 高度一致）、动态威力规则（喷火/喷水/捏碎/盐水/祸不单行/毒液冲击/大地掌控 130）、对战塔 201+ 异色 +15% 强化、18 形态阿尔宙斯升格至尊宝石，以及请假王/玛力露丽/恰雷姆/掘地兔与 41 形态招式池变动。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact" id="btn-export-custom">📤 导出自定义</button>
@@ -569,8 +569,8 @@
       <div class="filters-bar" style="margin-bottom:14px;">
         <div class="pill-group">
           <button type="button" class="btn compact active" data-ug-mode="rank5">🔥 协同派遣 &amp; Rank 5 满阶榜</button>
-          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（v0.6.35 终局 10 队）</button>
-          <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（v0.6.35 提速版）</button>
+          <button type="button" class="btn compact" data-ug-mode="oneMap">🗺️ 挖矿一图流（v0.6.401 终局 10 队）</button>
+          <button type="button" class="btn compact" data-ug-mode="startFaq">🚀 起始层数选择指南（v0.6.401 增产版）</button>
           <button type="button" class="btn compact" data-ug-mode="rank0">📜 Rank 0 历史榜（v0.5.19）</button>
         </div>
       </div>
@@ -590,8 +590,8 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h2>📊 v0.6.35 本体引擎 40 轮同种子精测总对比（点击下方方案一键切换阵容）</h2>
-              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由 v0.6.35 游戏本体 Underground.simulate() 直出（150 层起跳）· 点击带按钮的方案行即可在下方实时切换完整 10 队</p>
+              <h2>📊 v0.6.401 本体引擎 40 轮同种子精测总对比（点击下方方案一键切换阵容）</h2>
+              <p class="section-sub">所有 10 队方案均在完全相同的 40 组独立新种子下由 v0.6.401 游戏本体 Underground.simulate() 直出（150 层起跳，计入无树果增产与 250F+ 至尊晶洞提权）· 点击带按钮的方案行即可在下方实时切换完整 10 队</p>
             </div>
           </div>
           <div class="data-table-wrap">
@@ -679,8 +679,8 @@
       <div class="card dispatch-card" id="ug-dispatch-card">
         <div class="section-head">
           <div>
-            <h2>🤖 我的电脑 · 地下探险智能派遣推荐（v0.6.35 12 主题实机联防 v2） <span class="version-pill" id="dispatch-box-badge"></span></h2>
-            <p class="section-sub">复现 v0.6.35 实机 <code>autoSwitch</code> 自动换人机制 + 12 大主题 1–6 世代全野怪池 + 2× 神奥守卫池，严格遵守每队限 1 超级、莱希拉姆↔焰白 / 捷克罗姆↔暗黑互斥及多形态唯一规则，自动优化 4 队全局联防并内置实机蒙特卡洛预期层数估算。</p>
+            <h2>🤖 我的电脑 · 地下探险智能派遣推荐（v0.6.401 12 主题实机联防 v3） <span class="version-pill" id="dispatch-box-badge"></span></h2>
+            <p class="section-sub">复现 v0.6.401 实机 <code>autoSwitch</code> 自动换人机制 + 12 大主题 1–6 世代全野怪池 + 2× 神奥守卫池，严格遵守每队限 1 超级 / 1 阿尔宙斯、阿尔宙斯全 18 形态按普通/异色每日各限 1 次 + 进洞自动切同色最优石板 + 神格加成（+1%~+20%）、莱希拉姆↔焰白 / 捷克罗姆↔暗黑互斥及多形态唯一规则，自动优化 4 队全局联防并内置实机蒙特卡洛预期层数估算。</p>
           </div>
           <div class="pill-group">
             <button type="button" class="btn compact active" data-dispatch-view="bays">🎯 4 探险位联合派遣</button>
@@ -1161,7 +1161,7 @@
           <input type="search" id="box-search" placeholder="搜索中文名 / 英文名 / 编号（如 超级妙蛙花、伊裴尔塔尔）…">
           <select id="box-rarity-filter">
             <option value="">全部稀有度</option>
-            <option value="supreme">至尊 (Supreme · 传说超级)</option>
+            <option value="supreme">至尊 (Supreme · 传说超级 &amp; 阿尔宙斯)</option>
             <option value="legendary">传说 (Legendary)</option>
             <option value="rare">稀有 (Rare)</option>
             <option value="uncommon">罕见 (Uncommon)</option>
@@ -1348,7 +1348,7 @@
           <input type="search" id="dex-search" placeholder="搜索中文名 / 英文名 / 法语名 / 图鉴编号（如 超级、717、烈咬）…">
           <select id="dex-rarity-filter">
             <option value="">全部稀有度</option>
-            <option value="supreme">至尊 (Supreme · 传说超级)</option>
+            <option value="supreme">至尊 (Supreme · 传说超级 &amp; 阿尔宙斯)</option>
             <option value="legendary">传说 (Legendary)</option>
             <option value="rare">稀有 (Rare)</option>
             <option value="uncommon">罕见 (Uncommon)</option>
@@ -1392,7 +1392,7 @@
 
   <footer>
     <div class="container">
-      PokéCatch 简体中文全攻略整合站 · v0.6.332 在线 / 离线自包含版 · 实机引擎评分、地下联防 &amp; 每日活动配队 · 880 形态（1–6 世代 + 50 超级进化 + 妖精阿尔宙斯）· 数据提取自游戏 v0.6.332 本体及社区攻略长图（@destryyy &amp; PokéCatch Helper）
+      PokéCatch 简体中文全攻略整合站 · v0.6.401 在线 / 离线自包含版 · 实机引擎评分 v3、地下联防 &amp; 每日活动配队 · 880 形态（1–6 世代 + 50 超级进化 + 18 阿尔宙斯）· 图鉴/招式/Boss 引擎已同步至游戏 v0.6.401 本体源码
     </div>
   </footer>
 
@@ -1524,15 +1524,15 @@
   <div id="toast" class="toast" hidden role="status"></div>
 
   <!-- 离线数据与核心脚本（非 ES Module，确保双击 file:// 100% 离线可用） -->
-  <script src="js/data-dex.js?v=0.6.332"></script>
-  <script src="js/data-weights.js?v=0.6.332"></script>
-  <script src="js/data-engine.js?v=0.6.35"></script>
-  <script src="js/data-guides.js?v=0.6.35e"></script>
-  <script src="js/data-story.js?v=0.6.354d"></script>
-  <script src="js/scoring.js?v=0.6.35"></script>
-  <script src="js/app.js?v=0.6.35e"></script>
+  <script src="js/data-dex.js?v=0.6.401"></script>
+  <script src="js/data-weights.js?v=0.6.401"></script>
+  <script src="js/data-engine.js?v=0.6.401"></script>
+  <script src="js/data-guides.js?v=0.6.401"></script>
+  <script src="js/data-story.js?v=0.6.401"></script>
+  <script src="js/scoring.js?v=0.6.401"></script>
+  <script src="js/app.js?v=0.6.401"></script>
   <script src="js/type-tools.js?v=0.6.292"></script>
-  <script src="js/box-dispatch.js?v=0.6.35"></script>
+  <script src="js/box-dispatch.js?v=0.6.401"></script>
   <script src="js/daily-dispatch.js?v=0.6.32"></script>
   <script src="js/story-guide.js?v=0.6.354d"></script>
 </body>

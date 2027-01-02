@@ -1,6 +1,6 @@
 'use strict';
 
-// 🛡️ 属性表 + 🎯 打击面计算器（离线自包含模块，适配 PokéCatch 1–5 世代无特性规则）
+// 🛡️ 属性表 + 🎯 打击面计算器（离线自包含模块，适配 PokéCatch 1–6 世代无特性规则）
 (function () {
   const app = window.PCApp;
   if (!app) return;
@@ -31,6 +31,13 @@
     fairy:    { short: '妖', bg: '#eb83c8', fg: '#fff', icon: '✨' },
   };
 
+  // 用相对亮度选择黑白前景，保证普通字号的文字也可辨认。
+  for (const st of Object.values(TYPE_STYLE)) {
+    const [r,g,b] = st.bg.slice(1).match(/../g).map(s => parseInt(s,16)/255)
+      .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+    st.fg = .2126*r + .7152*g + .0722*b > .179 ? '#000' : '#fff';
+  }
+
   // 图 2 打击面 6×3 网格顺序
   const GRID_ORDER = [
     'fire', 'water', 'grass', 'electric', 'normal', 'fighting',
@@ -58,7 +65,7 @@
   }
 
   function bestEff(atkKeys, defKeys) {
-    if (!atkKeys.length) return 1;
+    if (!atkKeys.length) return null;
     let best = 0;
     for (const ak of atkKeys) {
       const m = effCombo(ak, defKeys);
@@ -107,13 +114,17 @@
   }
 
   function initTypeChart() {
-    $('tc-slot-1').onclick = () => {
-      tcEditingSlot = tcEditingSlot === 1 ? null : 1;
-      renderTypePicker();
-    };
-    $('tc-slot-2').onclick = () => {
-      tcEditingSlot = tcEditingSlot === 2 ? null : 2;
-      renderTypePicker();
+    for (const slot of [1,2]) {
+      const trigger = $('tc-slot-' + slot);
+      trigger.setAttribute('aria-controls','tc-picker');
+      trigger.onclick = () => {
+        tcEditingSlot = tcEditingSlot === slot ? null : slot;
+        renderTypePicker();
+        if (tcEditingSlot) $('tc-picker').querySelector('.selected')?.focus();
+      };
+    }
+    $('tc-picker').onkeydown = e => {
+      if (e.key === 'Escape') { e.preventDefault(); closePicker(); }
     };
     $('tc-btn-swap').onclick = () => {
       if (!tcType2) { showToast('当前为单属性，无需交换'); return; }
@@ -149,7 +160,20 @@
     renderTypeChart();
   }
 
+  function closePicker() {
+    const slot = tcEditingSlot;
+    tcEditingSlot = null;
+    renderTypeChart();
+    $('tc-slot-' + slot)?.focus();
+  }
+
   function renderTypePicker() {
+    for (const slot of [1,2]) {
+      const key = slot === 1 ? tcType1 : tcType2;
+      const trigger = $('tc-slot-' + slot);
+      trigger.setAttribute('aria-label', '选择属性 ' + slot + '，当前' + (key ? typeByKey.get(key).name : '无副属性'));
+      trigger.setAttribute('aria-expanded', String(tcEditingSlot === slot));
+    }
     const picker = $('tc-picker');
     $('tc-slot-1').classList.toggle('editing', tcEditingSlot === 1);
     $('tc-slot-2').classList.toggle('editing', tcEditingSlot === 2);
@@ -166,7 +190,7 @@
       (() => {
         const closeBtn = el('button', '收起', 'btn compact');
         closeBtn.type = 'button';
-        closeBtn.onclick = () => { tcEditingSlot = null; renderTypePicker(); };
+        closeBtn.onclick = closePicker;
         return closeBtn;
       })()
     );
@@ -176,7 +200,8 @@
     if (tcEditingSlot === 2) {
       const noneBtn = el('button', '无（单属性）', 'tc-pick-item none-opt' + (!tcType2 ? ' selected' : ''));
       noneBtn.type = 'button';
-      noneBtn.onclick = () => { tcType2 = ''; tcEditingSlot = null; renderTypeChart(); };
+      noneBtn.setAttribute('aria-pressed', String(!tcType2));
+      noneBtn.onclick = () => { tcType2 = ''; closePicker(); };
       grid.append(noneBtn);
     }
     for (const k of GRID_ORDER) {
@@ -187,6 +212,8 @@
       btn.type = 'button';
       btn.style.background = st.bg;
       btn.style.color = st.fg;
+      btn.setAttribute('aria-pressed',String(isSelected));
+      btn.setAttribute('aria-label',t.name);
       btn.append(el('span', st.icon), el('span', t.name));
       btn.onclick = () => {
         if (tcEditingSlot === 1) {
@@ -195,8 +222,7 @@
         } else {
           tcType2 = k === tcType1 ? '' : k;
         }
-        tcEditingSlot = null;
-        renderTypeChart();
+        closePicker();
       };
       grid.append(btn);
     }
@@ -210,7 +236,8 @@
     for (const item of items) {
       const pill = createTypePill(item.key, { button: true, tag: item.tag });
       pill.title = `点击将「${typeByKey.get(item.key).name}」设为属性 1`;
-      pill.onclick = () => setTypeChartTypes(item.key, '');
+      pill.setAttribute('aria-label', typeByKey.get(item.key).name + '，' + multText(mult) + '。切为该单属性');
+      pill.onclick = () => { setTypeChartTypes(item.key, ''); $('tc-slot-1').focus(); };
       list.append(pill);
     }
     row.append(badge, list);
@@ -289,7 +316,7 @@
     const weakTotal = defBuckets.get(2).length + defBuckets.get(4).length;
     $('tc-def-summary').textContent = `免疫 ${defBuckets.get(0).length} 项 · 抵抗 ${resistTotal} 项 · 等倍 ${defBuckets.get(1).length} 项 · 弱点 ${weakTotal} 项${defBuckets.get(4).length ? `（含 ${defBuckets.get(4).length} 个 4 倍弱点）` : ''}`;
 
-    // 3. 联动展示拥有该属性组合的 1–5 世代宝可梦
+    // 3. 联动展示拥有该属性组合的 1–6 世代宝可梦
     const id1 = typeByKey.get(tcType1).id;
     const id2 = tcType2 ? typeByKey.get(tcType2).id : null;
     const matches = pokemon.filter((p) => {
@@ -297,7 +324,7 @@
       return p.slots.length === 2 && ((p.slots[0] === id1 && p.slots[1] === id2) || (p.slots[0] === id2 && p.slots[1] === id1));
     });
     const mTitle = $('tc-matches-title');
-    mTitle.textContent = `拥有「${typeByKey.get(tcType1).name}${tcType2 ? ' + ' + typeByKey.get(tcType2).name : '（纯单属性）'}」的 1–6 世代宝可梦（共 ${matches.length} 只）`;
+    mTitle.textContent = `拥有「${typeByKey.get(tcType1).name}${tcType2 ? ' + ' + typeByKey.get(tcType2).name : '（纯单属性）'}」的 1–6 世代宝可梦（共 ${matches.length} 个形态）`;
     const mGrid = $('tc-matches-grid');
     mGrid.replaceChildren();
     if (!matches.length) {
@@ -313,52 +340,87 @@
     }
   }
 
+  const multText = m => m == null ? '未选择攻击属性' :
+    (m === 0 ? '免疫' : m < 1 ? '抵抗' : m === 1 ? '等倍' : '克制') + '，' + m + ' 倍';
+
   function renderFullMatrix() {
     const tbl = $('tc-full-matrix');
     const order = [...PREVIEW_ROW1, ...PREVIEW_ROW2];
-    const thead = document.createElement('thead');
-    const hr = document.createElement('tr');
-    hr.append(el('th', '攻 \\ 防', 'mx-corner'));
-    for (const dk of order) {
-      const th = el('th', TYPE_STYLE[dk].short);
-      th.style.background = TYPE_STYLE[dk].bg;
-      th.style.color = TYPE_STYLE[dk].fg;
-      th.title = typeByKey.get(dk).name;
-      hr.append(th);
+    const thead = el('thead'), hr = el('tr'), tbody = el('tbody');
+    const caption = el('caption','单属性相性表，行是攻击属性，列是防守属性','dex-sr');
+    hr.append(el('th','攻／防','mx-corner'));
+    function header(key,scope) {
+      const th = el('th', TYPE_STYLE[key].short,scope === 'row' ? 'mx-row-head' : '');
+      th.scope = scope;
+      th.style.background = TYPE_STYLE[key].bg;
+      th.style.color = TYPE_STYLE[key].fg;
+      th.title = typeByKey.get(key).name;
+      th.setAttribute('aria-label',(scope === 'col' ? '防守' : '攻击') + th.title);
+      return th;
     }
+    for (const dk of order) hr.append(header(dk,'col'));
     thead.append(hr);
-
-    const tbody = document.createElement('tbody');
-    for (const ak of order) {
-      const tr = document.createElement('tr');
-      const rth = el('th', TYPE_STYLE[ak].short, 'mx-row-head');
-      rth.style.background = TYPE_STYLE[ak].bg;
-      rth.style.color = TYPE_STYLE[ak].fg;
-      rth.title = typeByKey.get(ak).name;
-      tr.append(rth);
-      for (const dk of order) {
-        const m = eff(ak, dk);
-        const td = el('td', m === 1 ? '' : (m === 0.5 ? '½' : String(m)));
-        if (m === 2) td.className = 'mx-2';
-        else if (m === 0.5) td.className = 'mx-half';
-        else if (m === 0) td.className = 'mx-0';
-        td.title = `${typeByKey.get(ak).name} → ${typeByKey.get(dk).name}：${formatMult(m)}`;
-        tr.append(td);
+    const cells = [];
+    let current;
+    function activate(button) {
+      if (current !== button) {
+        current.tabIndex = -1;
+        button.tabIndex = 0;
+        current = button;
       }
-      tbody.append(tr);
+      $('tc-mx-result').textContent = button.title;
     }
-    tbl.replaceChildren(thead, tbody);
+    for (const [i,ak] of order.entries()) {
+      const row = el('tr');
+      row.append(header(ak,'row'));
+      cells[i] = [];
+      for (const [j,dk] of order.entries()) {
+        const m = eff(ak,dk);
+        const td = el('td','',m === 2 ? 'mx-2' : m === .5 ? 'mx-half' : m === 0 ? 'mx-0' : 'mx-1');
+        const btn = el('button',m === .5 ? '½' : String(m),'mx-cell');
+        cells[i].push(btn);
+        btn.type = 'button';
+        btn.title = typeByKey.get(ak).name + ' 攻击 ' + typeByKey.get(dk).name + '，' + multText(m);
+        btn.setAttribute('aria-label',btn.title);
+        btn.tabIndex = i || j ? -1 : 0;
+        btn.onclick = btn.onfocus = () => activate(btn);
+        btn.onkeydown = e => {
+          const dest = {ArrowUp:[i-1,j], ArrowDown:[i+1,j], ArrowLeft:[i,j-1], ArrowRight:[i,j+1],
+            Home:[e.ctrlKey ? 0 : i,0], End:[e.ctrlKey ? order.length-1 : i,order.length-1]}[e.key];
+          if (!Array.isArray(dest)) return;
+          e.preventDefault();
+          const next = cells[dest[0]]?.[dest[1]];
+          if (next) {
+            next.focus({preventScroll:true});
+            next.scrollIntoView({block:'nearest',inline:'nearest'});
+          }
+        };
+        td.append(btn);
+        row.append(td);
+      }
+      tbody.append(row);
+    }
+    current = cells[0][0];
+    tbl.replaceChildren(caption,thead,tbody);
   }
 
   // ==================== 功能二：🎯 打击面计算器 ====================
   let covSelected = new Set(['dragon']); // 默认演示选「龙」，像图 2 一样开箱即看
   let covInclude1x = false;
-  let covScope = 'final'; // 'final' (最终进化实战池) | 'all' (1-5世代全图鉴) | 'theory' (理论全部171种单双属性)
+  let covScope = 'final';
+  const comboCache = new Map();
+  const scopes = {
+    final: ['个形态','按本体无后续直接进化的形态计数，含超级进化。同一编号可计多次。'],
+    all: ['个形态','站内每个形态计一次，同一编号有多个形态时权重更高。'],
+    species: ['个编号','每个全国图鉴编号只取原始条目。保留进化前后不同编号，忽略同编号的其他形态。'],
+    theory: ['种组合','18 种单属性和 153 种不重复双属性各计一次，含图鉴中没有的组合。']
+  };
   let covFilterBucket = 'all'; // 'all' | 'blind' (<=0.5) | 'super' (>=2) | 'x4'
   const covExpandedKeys = new Set();
 
-  // 预先整理 1–5 世代中实际出现的全部单/双属性组合映射
+  // 预先整理 1–6 世代中实际出现的全部单/双属性组合映射
   function buildComboMap(scope) {
+    if (comboCache.has(scope)) return comboCache.get(scope);
     const map = new Map();
     if (scope === 'theory') {
       // 18 单属性 + 153 双属性 = 171 种理论组合
@@ -370,25 +432,32 @@
           map.set(`${k1}|${k2}`, { keys: [k1, k2], pokemon: [] });
         }
       }
-      for (const p of pokemon) {
-        const pKeys = p.slots.map((s) => typeById.get(s).key).sort((a, b) => GRID_ORDER.indexOf(a) - GRID_ORDER.indexOf(b));
-        const ck = pKeys.join('|');
-        if (map.has(ck)) map.get(ck).pokemon.push(p);
-      }
-      return [...map.values()];
     }
-
-    const pool = scope === 'final' ? pokemon.filter((p) => p.finalEvolution) : pokemon;
+    const pool = scope === 'final' ? pokemon.filter(app.dexFinal)
+      : scope === 'species' ? pokemon.filter(p => !p.baseId) : pokemon;
     for (const p of pool) {
       const pKeys = p.slots.map((s) => typeById.get(s).key).sort((a, b) => GRID_ORDER.indexOf(a) - GRID_ORDER.indexOf(b));
       const ck = pKeys.join('|');
       if (!map.has(ck)) map.set(ck, { keys: pKeys, pokemon: [] });
       map.get(ck).pokemon.push(p);
     }
-    return [...map.values()];
+    const groups = [...map.values()];
+    comboCache.set(scope,groups);
+    return groups;
   }
 
-  function setCoverageTypes(keys) {
+  function coverageFor(atkKeys,scope) {
+    const dist = { 4: 0, 2: 0, 1: 0, 0.5: 0, 0.25: 0, 0: 0 };
+    const scoredCombos = atkKeys.length ? buildComboMap(scope).map(c => {
+      const mult = bestEff(atkKeys,c.keys);
+      dist[mult] += scope === 'theory' ? 1 : c.pokemon.length;
+      return { ...c, mult, comboKey:c.keys.join('|') };
+    }) : [];
+    return { scoredCombos,dist,totalCount:Object.values(dist).reduce((a,b) => a+b,0) };
+  }
+
+  function setCoverageTypes(keys, fromProfile = false) {
+    if (!fromProfile) $('cov-source').hidden = true;
     covSelected = new Set(keys.filter((k) => TYPE_STYLE[k]));
     covExpandedKeys.clear();
     renderCoverage();
@@ -419,6 +488,7 @@
         el('span', t.name, 'cov-tile-label')
       );
       btn.onclick = () => {
+        $('cov-source').hidden = true;
         if (covSelected.has(k)) covSelected.delete(k);
         else covSelected.add(k);
         renderCoverage();
@@ -479,8 +549,13 @@
     for (const tile of $('cov-type-grid').querySelectorAll('.cov-type-tile')) {
       const active = covSelected.has(tile.dataset.type);
       tile.classList.toggle('selected', active);
+      tile.setAttribute('aria-pressed',String(active));
+      tile.setAttribute('aria-label',typeByKey.get(tile.dataset.type).name);
       tile.querySelector('.cov-check').textContent = active ? '✓' : '';
     }
+
+    for (const b of document.querySelectorAll('[data-cov-scope]')) b.setAttribute('aria-pressed',String(b.dataset.covScope === covScope));
+    for (const b of document.querySelectorAll('[data-cov-bucket]')) b.setAttribute('aria-pressed',String(b.dataset.covBucket === covFilterBucket));
 
     // 1. 打击面预览（9×2 表格，复刻图 2）
     const prevWrap = $('cov-preview-table');
@@ -494,6 +569,8 @@
         th.style.background = st.bg;
         th.style.color = st.fg;
         th.title = typeByKey.get(dk).name;
+        th.setAttribute('aria-label',th.title);
+        th.scope = 'col';
         trH.append(th);
 
         const td = document.createElement('td');
@@ -501,9 +578,12 @@
           td.append(el('span', '·', 'section-sub'));
         } else {
           const m = bestEff(atkKeys, [dk]);
-          td.append(effIconNode(m));
+          const icon = effIconNode(m);
+          icon.setAttribute('aria-hidden','true');
+          td.append(icon,el('span',formatMult(m),'cov-preview-value'));
           td.title = `攻击 ${typeByKey.get(dk).name} 最高倍率：${formatMult(m)}`;
         }
+        td.setAttribute('aria-label',th.title + '，' + multText(bestEff(atkKeys,[dk])));
         trV.append(td);
       }
       prevWrap.append(trH, trV);
@@ -512,33 +592,25 @@
     renderPreviewRow(PREVIEW_ROW2);
 
     // 2. 组合列表与统计汇总
-    const combos = buildComboMap(covScope);
     const listWrap = $('cov-combo-list');
     const summaryWrap = $('cov-stats-bar');
     listWrap.replaceChildren();
 
     if (!atkKeys.length) {
       summaryWrap.innerHTML = '<span class="section-sub">请在上方点击选择至少 1 种招式属性以计算打击覆盖面。</span>';
+      $('cov-list-count').textContent = '未选择招式属性';
       listWrap.append(el('p', '尚未选择任何招式属性。', 'section-sub'));
       return;
     }
 
-    // 统计全部宝可梦（或理论组合）的命中倍率分布
-    const dist = { 4: 0, 2: 0, 1: 0, 0.5: 0, 0.25: 0, 0: 0 };
-    const scoredCombos = combos.map((c) => {
-      const m = bestEff(atkKeys, c.keys);
-      const weight = covScope === 'theory' ? 1 : c.pokemon.length;
-      if (dist[m] !== undefined) dist[m] += weight;
-      return { ...c, mult: m, comboKey: c.keys.join('|') };
-    });
-
-    const totalCount = Object.values(dist).reduce((a, b) => a + b, 0) || 1;
-    const unit = covScope === 'theory' ? '种组合' : '只宝可梦';
+    const {scoredCombos,dist,totalCount} = coverageFor(atkKeys,covScope);
+    const [unit,explanation] = scopes[covScope];
     const superN = dist[4] + dist[2];
     const resistN = dist[0.5] + dist[0.25];
     const pct = (n) => (n / totalCount * 100).toFixed(1) + '%';
 
     summaryWrap.innerHTML = `
+      <p class="cov-basis"><strong>统计范围 · ${totalCount} ${unit}</strong>　${explanation}下方筛选只影响明细。</p>
       <div class="cov-stat-nums">
         <span class="cov-stat-pill st-super">克制 (×4/×2)：<strong>${superN}</strong> ${unit} (${pct(superN)})</span>
         <span class="cov-stat-pill st-neutral">等倍 (×1)：<strong>${dist[1]}</strong> ${unit} (${pct(dist[1])})</span>
@@ -565,10 +637,10 @@
     // 若选的是“全部”且关闭了 1 倍，优先排盲点，再排克制
     visible.sort((a, b) => a.mult - b.mult || b.pokemon.length - a.pokemon.length);
 
-    $('cov-list-count').textContent = `当前列出 ${visible.length} 组属性组合（点击任意行展开对应 1–6 世代宝可梦）`;
+    $('cov-list-count').textContent = `列出 ${visible.length} / ${scoredCombos.length} 组属性组合，展开可查看对应形态`;
 
     if (!visible.length) {
-      listWrap.append(el('p', '当前筛选条件下没有属性组合（非常棒，可能意味着该档位无盲点！）。', 'section-sub'));
+      listWrap.append(el('p', '当前筛选条件下没有匹配的属性组合。', 'section-sub'));
       return;
     }
 
@@ -579,6 +651,7 @@
       const head = el('button', '', 'cov-combo-head');
       head.type = 'button';
       head.setAttribute('aria-expanded', String(expanded));
+      head.dataset.combo = item.comboKey;
 
       const left = el('div', '', 'cov-combo-types');
       left.append(createTypePill(item.keys[0]));
@@ -589,7 +662,7 @@
       }
 
       const right = el('div', '', 'cov-combo-right');
-      const countText = item.pokemon.length ? `${item.pokemon.length} 只` : '6代前无';
+      const countText = item.pokemon.length ? `${item.pokemon.length} ${covScope === 'species' ? '个编号' : '个形态'}` : '无对应形态';
       right.append(el('span', countText, 'cov-poke-cnt'));
 
       const tone = item.mult === 0 ? 'mult-0'
@@ -604,6 +677,7 @@
         if (covExpandedKeys.has(item.comboKey)) covExpandedKeys.delete(item.comboKey);
         else covExpandedKeys.add(item.comboKey);
         renderCoverage();
+        listWrap.querySelector('[data-combo="' + item.comboKey + '"]')?.focus({preventScroll:true});
       };
       card.append(head);
 
@@ -631,25 +705,42 @@
     inspectPokemonTypes(entry) {
       const k1 = typeById.get(entry.slots[0])?.key;
       const k2 = entry.slots[1] ? typeById.get(entry.slots[1])?.key : '';
-      setTypeChartTypes(k1, k2);
       switchTab('tab-typechart');
+      setTypeChartTypes(k1, k2);
       showToast(`已载入 ${entry.name} 的属性攻防覆盖表`);
     },
-    inspectPokemonCoverage(entry) {
-      const moves = weightData.profiles[entry.id]?.[4] || [];
-      // 取该宝可梦 100 级招式池中有效威力最高的不同属性（最多前 4 个）
-      const bestByType = new Map();
-      for (const [tk, statIdx, power, acc] of moves) {
-        const effPow = power * acc / 100 * (entry.slots.includes(typeByKey.get(tk)?.id) ? 1.5 : 1) * (entry.stats[statIdx] || 1);
-        if ((bestByType.get(tk) ?? 0) < effPow) bestByType.set(tk, effPow);
+    // 档案按筛选结果导入。另保留旧版按威力、命中和种族值估算前四属性的快捷操作。
+    inspectPokemonCoverage(entry, moves = weightData.profiles[entry.id]?.[4] || [], level = 100) {
+      const best = new Map();
+      for (const [tk,stat,power,acc,,key,lv] of moves) {
+        if (lv > level) continue;
+        const full = ['flail','reversal'].includes(key) ? 20 : power;
+        const score = full * acc * (entry.slots.includes(typeByKey.get(tk)?.id) ? 1.5 : 1) * entry.stats[stat];
+        best.set(tk,Math.max(best.get(tk) || 0,score));
       }
-      const topTypes = [...bestByType.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([tk]) => tk);
-      setCoverageTypes(topTypes.length ? topTypes : entry.slots.map((s) => typeById.get(s).key));
+      const keys = [...best.keys()].sort((a,b) => best.get(b)-best.get(a));
       switchTab('tab-coverage');
-      showToast(`已载入 ${entry.name} 最强 ${topTypes.length} 系招式打击面`);
+      const source = $('cov-source');
+      source.hidden = false;
+      const label = el('span');
+      const toggle = el('button','只取估算前四种属性','btn compact');
+      toggle.type = 'button';
+      let limit = false;
+      const apply = () => {
+        const selected = limit ? keys.slice(0,4) : keys;
+        label.textContent = entry.name + ' · Lv.' + level + ' · ' + (keys.length ?
+          '已载入 ' + selected.length + ' / ' + keys.length + ' 种筛选后的攻击属性。' : '没有可用攻击招式。');
+        toggle.textContent = limit ? '恢复全部筛选结果' : '只取估算前四种属性';
+        setCoverageTypes(selected,true);
+      };
+      toggle.onclick = () => { limit = !limit; apply(); };
+      source.replaceChildren(label);
+      if (keys.length > 4) source.append(toggle,el('span',' 估算按满血威力、命中、本系和对应攻击种族值排序。'));
+      apply();
     },
+    eff, effCombo, bestEff, coverageFor,
   };
 
-  initTypeChart();
-  initCoverage();
+  if (!app.deferTab?.('tab-typechart', initTypeChart)) initTypeChart();
+  if (!app.deferTab?.('tab-coverage', initCoverage)) initCoverage();
 })();

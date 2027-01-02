@@ -22,6 +22,7 @@
 
   const BOX_STORAGE_KEY = 'pokecatch-zh-box-v2';
   const BOX_META_STORAGE_KEY = 'pokecatch-zh-box-meta-v1';
+  const IMPORT_BACKUP_KEY = 'pokecatch-zh-box-before-import-v1';
   const LEGACY_BOX_KEY = 'pokecatch-zh-box-v1';
   const BAY_STORAGE_KEY = 'pokecatch-zh-bays-v1';
   const SHINYDEX_STORAGE_KEY = 'pokecatch-zh-shinydex-v1';
@@ -91,10 +92,12 @@
     return 1 + steps * 0.02;
   }
 
-  function saveShinyDex() {
+  function saveShinyDex(next) {
+    if (!trySave([[SHINYDEX_STORAGE_KEY, next]], '异色图鉴未保存')) return false;
+    shinyDexPct = next;
     clearUnitEvalCache();
-    try { localStorage.setItem(SHINYDEX_STORAGE_KEY, JSON.stringify(shinyDexPct)); } catch {}
     window.PCApp?.syncShinyDex?.(shinyDexPct);
+    return true;
   }
 
   function clampRank(val) {
@@ -117,6 +120,9 @@
 
   let bayConfigs = ['flooded', 'volcanic', 'crystal', 'tunnels'];
   let dispatchView = 'bays';
+  const START_FLOORS = [1, 25, 50, 75, 100, 150];
+  const MAX_FLOOR = 1000;
+  let simulationStart = 150;
   let teamSize = 3;
   let strictNoDupSpecies = false; // 默认 false = 软优先拆分同物种
   let deepSimRuns = 16; // 默认 16 轮确定性快速验算，点击深度验算切 60 轮
@@ -169,7 +175,7 @@
     if (raw.up && typeof raw.up === 'object') {
       for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) {
         const v = Number(raw.up[k]);
-        if (Number.isFinite(v) && v > 0) up[k] = Math.min(25, Math.round(v * 1e4) / 1e4);
+        if (Number.isFinite(v) && v > 0) up[k] = Math.min(25, Math.round(v * 1e6) / 1e6);
       }
     }
     const h = ['atk', 'def', 'spa', 'spd', 'spe'].includes(raw.h) ? raw.h : '';
@@ -205,7 +211,7 @@
         const rawV1 = localStorage.getItem(LEGACY_BOX_KEY);
         if (rawV1) {
           box = sanitizeBoxData(JSON.parse(rawV1));
-          saveBox();
+          trySave([[BOX_STORAGE_KEY, box]], '旧版电脑未迁移');
         }
       }
     } catch {}
@@ -236,52 +242,58 @@
     if (Object.keys(box).length === 0) boxView = 'quick';
   }
 
-  function saveBox() {
+  function commitBox(nextBox, nextMeta = boxMeta) {
+    const changes = [[BOX_STORAGE_KEY, nextBox]];
+    if (nextMeta !== boxMeta) changes.push([BOX_META_STORAGE_KEY, nextMeta]);
+    if (!trySave(changes, '电脑修改未保存')) return false;
+    box = nextBox;
+    boxMeta = nextMeta;
     clearUnitEvalCache();
-    try { localStorage.setItem(BOX_STORAGE_KEY, JSON.stringify(box)); } catch {}
-  }
-
-  function saveBoxMeta() {
-    clearUnitEvalCache();
-    try { localStorage.setItem(BOX_META_STORAGE_KEY, JSON.stringify(boxMeta)); } catch {}
+    return true;
   }
 
   function getUnitMeta(unitKey) {
     return boxMeta[unitKey] || null;
   }
 
-  function calcTasteMult(meta, statKey) {
-    if (!meta || !statKey || statKey === 'hp') return 1;
-    const tCfg = window.PC_ENGINE_DATA?.tastes || { max: 25, cap: 0.2, lin: 0.4, dis0: 0.2 };
-    const lv = meta.up?.[statKey] || 0;
-    const u = Math.min(Math.max(+lv || 0, 0), tCfg.max) / tCfg.max;
-    const eff = lv > 0 ? tCfg.cap * ((1 - tCfg.lin) * (1 - (1 - u) * (1 - u)) + tCfg.lin * u) : 0;
-    const dis = statKey === meta.h ? tCfg.dis0 : 0;
-    return Math.max(0.5, 1 + eff - dis);
+  const calcTasteMult = window.PCTraining.multiplier;
+
+  // 预览只读个体元数据，避免打开方块页时为整个电脑计算地下评分。
+  function tasteCandidates() {
+    const result = [];
+    for (const [id, variants] of Object.entries(box)) {
+      const entry = pokemonById.get(Number(id));
+      if (!entry) continue;
+      for (const variant of ['n','s']) {
+        if (!variants[variant]) continue;
+        const unitKey = id + ':' + variant;
+        const meta = getUnitMeta(unitKey);
+        if (meta?.h) result.push({entry,unitKey,meta,rank:variants[variant].rank,shiny:variant === 's'});
+      }
+    }
+    return result;
   }
 
-  function calcUnitRealStats(entry, rank, shiny, meta = null, weights = null) {
+  // 实战属性由个体决定，地下权重仅用于下方的评分计算。
+  function calcUnitRealStats(entry, rank, shiny, meta = null) {
     const lv = Math.max(1, Math.min(100, Math.round(meta?.level || 100)));
-    const mult = getMultiplier(rank, shiny, entry);
-    const w0 = weights ? weights[0] : 1;
-    const w1 = weights ? weights[1] : 1;
-    const w2 = weights ? weights[2] : 1;
-    const w3 = weights ? weights[3] : 1;
-    const w4 = weights ? weights[4] : 1;
-    const w5 = weights ? weights[5] : 1;
+    return scaledStats(entry, lv, getMultiplier(rank, shiny, entry), meta);
+  }
+
+  function scaledStats(entry, lv, mult, meta = null) {
     const s = entry.stats;
-    const hpBase = Math.max(1, Math.floor((Math.floor(2 * s[0] * w0 * lv / 100) + lv + 10) * mult));
+    const hpBase = Math.max(1, Math.floor((Math.floor(2 * s[0] * lv / 100) + lv + 10) * mult));
     const hpScale = Math.min(2.5, 1 + 1.5 * lv / 100) * 1.1;
-    const statOf = (raw, w, key) => Math.max(1, Math.floor((Math.floor(2 * raw * w * lv / 100) + 5) * mult * calcTasteMult(meta, key)));
+    const statOf = (raw, key) => Math.max(1, Math.floor((Math.floor(2 * raw * lv / 100) + 5) * mult * calcTasteMult(meta, key)));
     return {
       level: lv,
       hp: Math.max(1, Math.floor(hpBase * hpScale)),
-      atk: statOf(s[1], w1, 'atk'),
-      def: statOf(s[2], w2, 'def'),
-      spa: statOf(s[3], w3, 'spa'),
-      spd: statOf(s[4], w4, 'spd'),
-      spe: statOf(s[5], w5 > 0 ? w5 : 1, 'spe'),
-      useSpeed: w5 > 0,
+      atk: statOf(s[1], 'atk'),
+      def: statOf(s[2], 'def'),
+      spa: statOf(s[3], 'spa'),
+      spd: statOf(s[4], 'spd'),
+      spe: statOf(s[5], 'spe'),
+      useSpeed: true,
     };
   }
 
@@ -291,11 +303,7 @@
     const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
     const t0 = scoring.TYPE_IDX[defendingTypes[0]] ?? 0;
     const t1 = defendingTypes[1] ? (scoring.TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
-    const lv = meta?.level || 100;
-    const banSet = meta?.ban?.length ? new Set(meta.ban) : null;
-    if (lv >= 100 && !banSet) return scoring.getCompactMoves(profile[4], t0, t1);
-    const filtered = profile[4].filter((m) => (m[6] || 1) <= lv && (!banSet || !banSet.has(m[5])));
-    const useMoves = filtered.length ? filtered : profile[4];
+    const useMoves = scoring.usableMoves(profile[4], meta?.level, meta?.ban, entry.id);
     return scoring.getCompactMoves(useMoves, t0, t1);
   }
 
@@ -324,10 +332,43 @@
     });
   }
 
-  function importBoxPayload(parsed) {
-    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
-    // 1. 书签一键导出格式 pc-box-1（直接覆盖现有电脑与扩展元数据，并自动同步 6 地区异色图鉴）
-    if (parsed.format === 'pc-box-1' && Array.isArray(parsed.mons)) {
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isId = value => (typeof value === 'number' || typeof value === 'string') && /^[1-9]\d*$/.test(value);
+  const isRank = value => (typeof value === 'number' || typeof value === 'string') && /^[0-5]$/.test(value);
+
+  function validateLegacyBox(parsed) {
+    const wrapped = 'box' in parsed;
+    const incoming = wrapped ? parsed.box : parsed;
+    if (!isRecord(incoming) || (wrapped && 'version' in parsed && ![1, 2, 3].includes(parsed.version))) {
+      throw new Error('无法识别电脑存档版本');
+    }
+    for (const [id, rec] of Object.entries(incoming)) {
+      if (!isId(id) || !isRecord(rec)) throw new Error('请使用电脑存档，不能导入评分器配置或其他文件');
+      if ('n' in rec || 's' in rec) {
+        for (const variant of ['n', 's']) {
+          if (!(variant in rec)) continue;
+          if (!isRecord(rec[variant]) || !isRank(rec[variant].rank)) throw new Error('普通或异色个体的等阶无效');
+        }
+      } else if (!isRank(rec.rank) || ('shiny' in rec && typeof rec.shiny !== 'boolean')) {
+        throw new Error('旧版个体记录无效');
+      }
+    }
+    if ('boxMeta' in parsed && (!isRecord(parsed.boxMeta) || Object.entries(parsed.boxMeta)
+      .some(([key, meta]) => !/^\d+:[ns]$/.test(key) || !isRecord(meta)))) throw new Error('电脑扩展数据格式无效');
+    if ('bays' in parsed && (!Array.isArray(parsed.bays) || parsed.bays.length !== 4 ||
+      parsed.bays.some(k => k !== '' && !zoneByKey.has(k)))) throw new Error('探险位配置无效');
+    if ('shinyDexPct' in parsed && (!Array.isArray(parsed.shinyDexPct) || parsed.shinyDexPct.length !== 6 ||
+      parsed.shinyDexPct.some(v => !Number.isFinite(v) || v < 0 || v > 100))) throw new Error('异色图鉴进度无效');
+    return incoming;
+  }
+
+  function prepareBoxImport(parsed) {
+    if (!isRecord(parsed)) throw new Error('请选择电脑存档 JSON');
+    if ('format' in parsed) {
+      if (parsed.format !== 'pc-box-1' || !Array.isArray(parsed.mons)) throw new Error('无法识别书签存档格式');
+      if ('shinyDex' in parsed && (!Array.isArray(parsed.shinyDex) || !parsed.shinyDex.every(isId))) {
+        throw new Error('异色图鉴编号无效');
+      }
       const nextBox = {};
       const nextMeta = {};
       const bestScore = new Map();
@@ -337,7 +378,11 @@
       let withBan = 0;
 
       for (const m of parsed.mons) {
-        if (!m || typeof m !== 'object') continue;
+        if (!isRecord(m) || !isId(m.id) || ('rank' in m && !isRank(m.rank)) ||
+            ('shiny' in m && typeof m.shiny !== 'boolean') ||
+            ('level' in m && (!Number.isInteger(m.level) || m.level < 1 || m.level > 100))) {
+          throw new Error('书签存档中的个体记录无效');
+        }
         rawCount++;
         const id = Number(m.id);
         const entry = pokemonById.get(id);
@@ -365,74 +410,153 @@
         if (meta.ban?.length) withBan++;
       }
 
-      box = nextBox;
-      boxMeta = nextMeta;
-      excludedUnitKeys.clear();
-      excludeHistory.length = 0;
-
-      const autoPct = computeShinyDexPctFromIds(parsed.shinyDex);
-      if (autoPct) {
-        shinyDexPct = autoPct;
-        saveShinyDex();
-        renderShinyDexPanel();
-      }
-      saveBox();
-      saveBoxMeta();
-      boxView = 'owned';
-      renderBoxTab();
-      renderDispatchPanel();
-      notifyBoxChange();
-      const totalUnique = getAllOwnedUnits(true).length;
       return {
-        format: 'pc-box-1',
-        rawCount,
-        totalUnique,
-        skippedUnknown,
-        withTaste,
-        withBan,
-        autoPct,
+        nextBox, nextMeta,
+        info: {
+          format: 'pc-box-1', rawCount, totalUnique: bestScore.size, skippedUnknown,
+          withTaste, withBan, autoPct: computeShinyDexPctFromIds(parsed.shinyDex),
+          duplicates: rawCount - skippedUnknown - bestScore.size,
+        },
       };
     }
 
-    // 2. 本站旧格式 v1/v2/v3 JSON（同样直接覆盖）
-    const incoming = parsed.box && typeof parsed.box === 'object' ? parsed.box : parsed;
-    box = sanitizeBoxData(incoming);
-    boxMeta = parsed.boxMeta && typeof parsed.boxMeta === 'object' ? sanitizeBoxMeta(parsed.boxMeta) : {};
-    excludedUnitKeys.clear();
-    excludeHistory.length = 0;
-    if (Array.isArray(parsed.bays) && parsed.bays.length === 4) {
-      bayConfigs = parsed.bays.map((k) => (k === '' || zoneByKey.has(k) ? k : ''));
-      saveBays();
-      renderBaySelectors();
-    }
-    if (Array.isArray(parsed.shinyDexPct) && parsed.shinyDexPct.length === 6) {
-      shinyDexPct = parsed.shinyDexPct.map((v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))));
-      saveShinyDex();
-      renderShinyDexPanel();
-    }
-    saveBox();
-    saveBoxMeta();
-    boxView = 'owned';
-    renderBoxTab();
-    renderDispatchPanel();
-    notifyBoxChange();
+    const incoming = validateLegacyBox(parsed);
+    const nextBox = sanitizeBoxData(incoming);
     return {
-      format: 'legacy',
-      totalUnique: getAllOwnedUnits(true).length,
+      nextBox, nextMeta: sanitizeBoxMeta(parsed.boxMeta), bays: parsed.bays,
+      info: {
+        format: 'legacy', totalUnique: countUnits(nextBox), autoPct: parsed.shinyDexPct,
+        skippedUnknown: Object.keys(incoming).length - Object.keys(nextBox).length,
+        duplicates: 0,
+      },
     };
   }
 
-  function saveBays() {
+  function countUnits(records) {
+    return Object.values(records).reduce((n, rec) => n + Number(!!rec.n) + Number(!!rec.s), 0);
+  }
+
+  function boxSnapshot() {
+    return { version: 3, box, boxMeta, bays: bayConfigs, shinyDexPct };
+  }
+
+  // 仅在导入时保留一份可恢复的 v3 快照。先读完原文，所有写入成功后再替换内存状态。
+  function persistImport({ nextBox, nextMeta, bays, info }) {
+    const changes = [];
+    if (countUnits(box)) changes.push([IMPORT_BACKUP_KEY, boxSnapshot()]);
+    changes.push([BOX_STORAGE_KEY, nextBox], [BOX_META_STORAGE_KEY, nextMeta]);
+    if (bays) changes.push([BAY_STORAGE_KEY, { bays, teamSize, strictNoDupSpecies }]);
+    if (info.autoPct) changes.push([SHINYDEX_STORAGE_KEY, info.autoPct]);
+
+    writeChanges(changes, '未导入');
+  }
+
+  function trySave(changes, action) {
     try {
-      localStorage.setItem(BAY_STORAGE_KEY, JSON.stringify({
-        bays: bayConfigs,
-        teamSize,
-        strictNoDupSpecies,
-      }));
-    } catch {}
+      writeChanges(changes, action);
+      return true;
+    } catch (err) {
+      showToast(err.message);
+      return false;
+    }
+  }
+
+  // 多键操作先保存原始字符串，失败时只逆序恢复已经写成功的键。
+  function writeChanges(changes, action) {
+    let written = 0;
+    const previous = [];
+    try {
+      if (changes.length > 1) {
+        for (const [key] of changes) previous.push(localStorage.getItem(key));
+      }
+      for (const [key, value] of changes) {
+        localStorage.setItem(key, JSON.stringify(value));
+        written++;
+      }
+    } catch {
+      let restored = true;
+      while (written > 0) {
+        const i = --written;
+        const key = changes[i][0];
+        try {
+          if (previous[i] === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, previous[i]);
+        } catch { restored = false; }
+      }
+      if (!restored) {
+        const warning = $('box-storage-warning');
+        if (warning) warning.hidden = false;
+      }
+      throw new Error(restored
+        ? action + '，原存档已保留。请检查浏览器存储空间和权限'
+        : '写入和回滚均遇到错误，请先导出当前电脑备份，不要刷新页面');
+    }
+  }
+
+  function importBoxPayload(parsed, ask = false) {
+    const plan = prepareBoxImport(parsed);
+    const { nextBox, nextMeta, bays, info } = plan;
+    if (!info.totalUnique) throw new Error('没有可导入的有效个体，已保留原电脑');
+    if (ask) {
+      const message = [
+        `当前 ${countUnits(box)} 只，导入后 ${info.totalUnique} 只。`,
+        `跳过未知编号 ${info.skippedUnknown} 条，合并重复个体 ${info.duplicates} 条。`,
+        info.autoPct ? '将同步六地区异色图鉴。' : '未提供异色图鉴，将保留当前进度。',
+        bays ? '将同步四个探险位。' : '将保留当前探险位。',
+        '确定覆盖电脑吗？可恢复最近一次导入前的非空电脑。',
+      ].join('\n');
+      if (!confirm(message)) return null;
+    }
+
+    persistImport(plan);
+    box = nextBox;
+    boxMeta = nextMeta;
+    if (bays) bayConfigs = bays;
+    if (info.autoPct) shinyDexPct = info.autoPct;
+    clearUnitEvalCache();
+    excludedUnitKeys.clear();
+    excludeHistory.length = 0;
+    boxView = 'owned';
+    try {
+      if (bays) renderBaySelectors();
+      if (info.autoPct) {
+        app.syncShinyDex?.(shinyDexPct);
+        renderShinyDexPanel();
+      }
+      renderBoxTab();
+      renderDispatchPanel();
+      notifyBoxChange();
+    } catch (err) {
+      console.error(err);
+      throw new Error('电脑已保存，界面更新失败，请刷新后查看');
+    }
+    return info;
+  }
+
+  function importBoxText(text, paste = false) {
+    try {
+      const info = importBoxPayload(JSON.parse(text), true);
+      if (!info) return;
+      if (paste) $('io-dialog').close();
+      const detail = info.format === 'pc-box-1' ? `（口味 ${info.withTaste} 只，禁招 ${info.withBan} 只）` : '';
+      showToast(`已导入 ${info.totalUnique} 只个体${detail}`);
+    } catch (err) {
+      const message = err instanceof SyntaxError ? 'JSON 格式无效，已保留原电脑' : err.message;
+      if (paste) $('io-desc').textContent = message;
+      else showToast(message);
+    }
+  }
+
+  function saveBays(patch) {
+    const next = { bays: bayConfigs, teamSize, strictNoDupSpecies, ...patch };
+    if (!trySave([[BAY_STORAGE_KEY, next]], '派遣设置未保存')) return false;
+    ({ bays: bayConfigs, teamSize, strictNoDupSpecies } = next);
+    deepSimRuns = 16;
+    return true;
   }
 
   // ==================== 真实引擎单卡评估与对位向量缓存 ====================
+  const ARCEUS_IDS = [493, ...Array.from({ length: 17 }, (_, i) => 49301 + i)];
   function isArceusId(id) {
     return id === 493 || (id >= 49301 && id <= 49317);
   }
@@ -455,9 +579,8 @@
   // v0.6.401 阿尔宙斯神格加成：电脑中每拥有 1 个 ★5 阿尔宙斯形态（不限普通/异色）+1%，集齐全部 18 形态 ★5 直接 +20%
   function getArceusGodStatBonus() {
     let count = 0;
-    const ids = [493, 49301, 49302, 49303, 49304, 49305, 49306, 49307, 49308, 49309, 49310, 49311, 49312, 49313, 49314, 49315, 49316, 49317];
-    for (let i = 0; i < ids.length; i++) {
-      const rec = box[ids[i]];
+    for (const id of ARCEUS_IDS) {
+      const rec = box[id];
       if (rec && ((rec.n && rec.n.rank >= 5) || (rec.s && rec.s.rank >= 5))) count++;
     }
     return count >= 18 ? 0.20 : count * 0.01;
@@ -497,21 +620,24 @@
     const isShiny = Boolean(shiny && canHaveShiny(entry));
     const variant = isShiny ? 's' : 'n';
     const unitKey = `${entry.id}:${variant}`;
-    const cacheKey = customMeta === undefined ? `${unitKey}:${rank}` : null;
+    const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
+    const cacheKey = customMeta === undefined ? `${unitKey}:${rank}:${weights.join(",")}` : null;
     if (cacheKey && unitEvalCache.has(cacheKey)) return unitEvalCache.get(cacheKey);
     const meta = customMeta === undefined ? getUnitMeta(unitKey) : customMeta;
-    const weights = app.getUndergroundWeights ? app.getUndergroundWeights() : scoring.defaultWeights.underground;
     const mult = getMultiplier(rank, isShiny, entry);
     const defendingTypes = entry.slots.map((s) => scoringTypes.get(s));
     const t0 = scoring.TYPE_IDX[defendingTypes[0]] ?? 0;
     const t1 = defendingTypes[1] ? (scoring.TYPE_IDX[defendingTypes[1]] ?? -1) : -1;
-    const moves = getUnitMoves(entry, meta);
-    const realStats = calcUnitRealStats(entry, rank, isShiny, meta, weights);
+    const legal = scoring.usableMoves(profile[4], meta?.level, meta?.ban, entry.id);
+    const moves = scoring.getCompactMoves(legal, t0, t1);
+    const realStats = calcUnitRealStats(entry, rank, isShiny, meta);
     const lvFactor = (realStats.level || 100) / 100;
 
     // 复用 scoring.js v2 真实敌池单卡评分（计入真实等级与口味方块倍率）
     const scaledBaseStats = entry.stats.map((s, idx) => s * (mult / R5_MULT) * lvFactor * (idx === 0 ? 1 : calcTasteMult(meta, STAT_KEYS[idx])));
-    const res = scoring.weightedScore('underground', weights, scaledBaseStats, profile, weightData.chart, defendingTypes, entry.id, weightData, scoringTypes);
+    const activeProfile = legal === profile[4] ? profile : [...profile];
+    if (activeProfile !== profile) activeProfile[4] = legal;
+    const res = scoring.weightedScore('underground', weights, scaledBaseStats, activeProfile, weightData.chart, defendingTypes, entry.id, weightData, scoringTypes);
 
     const zones = ZONES.map((z) => {
       const zRes = res.zones[z.idx];
@@ -547,6 +673,7 @@
       types: defendingTypes,
       moves,
       realStats,
+      battleMoves: scoring.getCompactMoves(legal, t0, t1, true),
       zones,
       bestZone,
       avgPower,
@@ -579,66 +706,114 @@
   }
 
   // 为指定活跃区域预计算每个个体的完整 wild + 2×guard 对位向量（供 autoSwitch 协同与蒙特卡洛共用）
-  // v0.6.401：阿尔宙斯进洞时自动读取同色已拥有的全部石板形态，对每只对手取最优切换形态对位
+  // 地下沙盒会复制同色已拥有形态。每个形态保留自己的等级、星级、口味、属性和禁招。
+  function dispatchFaces(unit) {
+    if (!isArceusId(unit.id)) return [unit];
+    const faces = [unit];
+    for (const id of ARCEUS_IDS) {
+      const rec = box[id]?.[unit.variant];
+      if (!rec || id === unit.id) continue;
+      const face = evaluatePokemonForUnderground(pokemonById.get(id), rec.rank, unit.shiny);
+      if (face) faces.push(face);
+    }
+    return faces;
+  }
+
+  // 本体 Xt / Aa 的单敌对位。双方视为满血无异常，计入命中、等级差和伤害取整。
+  // 这里不套用实战训练家伤害的 0.9 倍，也不按当前剩余 HP 重新计算。
+  function openingTurns(att, moves, t0, t1, def, d0, d1, chart) {
+    const level = att.level ?? 100;
+    const m = scoring.pickTurnMove(att, moves, def, d0, d1, chart, 1, 1, 0, 0, level)
+      || (moves.length ? scoring.struggle : null);
+    if (!m) return 1000;
+    const eff = m.typeless ? 1 : scoring.effFlat(chart, m.tIdx, d0, d1);
+    const stab = !m.typeless && (m.tIdx === t0 || m.tIdx === t1) ? 1.5 : 1;
+    const power = scoring.turnPower(m, 1, 1, 0, 0);
+    const atk = m.isPhys ? att.atk : att.spa;
+    const defense = m.isPhys ? def.def : def.spd;
+    const raw = (2 * level / 5 + 2) * power * atk / defense / 50 + 2;
+    const gap = 1.06 ** (level - (def.level ?? 100));
+    const dmg = Math.max(1, Math.floor(raw * stab * eff * gap * 0.925)) * m.acc / 100;
+    return dmg > 0 ? Math.max(1, def.hp / dmg) : 1000;
+  }
+
+  function openingScore(face, foe, chart) {
+    const stats = foe.stats || foe;
+    const moves = face.battleMoves || face.moves;
+    const outTurns = openingTurns(face.realStats, moves, face.t0, face.t1, stats, foe.t0, foe.t1, chart);
+    const inTurns = openingTurns(stats, foe.moves, foe.t0, foe.t1, face.realStats, face.t0, face.t1, chart);
+    return Math.log2(inTurns / outTurns);
+  }
+
+  // Ws 先选形态，当前形态仅在本次比较中加 0.05，不能把加分带入队员排序。
+  function chooseFace(current, faces, getScore) {
+    const initial = getScore(current);
+    let best = current, bestScore = initial + 0.05;
+    for (const face of faces) {
+      if (face === current) continue;
+      const value = getScore(face);
+      if (value > bestScore) { best = face; bestScore = value; }
+    }
+    return { face: best, oa: best === current ? initial : bestScore };
+  }
+
+  // 状态和计数属于本趟探险的队伍位置。切换不写入电脑，也不复活已倒下的队员。
+  function changeFace(slot, next) {
+    if (slot.hp <= 0 || slot.face === next) return false;
+    const fraction = Math.min(1, slot.hp / slot.face.realStats.hp);
+    slot.hp = Math.max(1, Math.round(next.realStats.hp * fraction));
+    slot.face = next;
+    return true;
+  }
+
+  function healTeam(mons) {
+    for (const slot of mons) {
+      slot.face = slot.origin;
+      slot.hp = slot.origin.realStats.hp;
+      slot.status = slot.bit = slot.sleep = slot.confused = slot.locks = 0;
+    }
+  }
+
+  // 预选用标准满阶敌池；逐层模拟按实际对手和当时形态重新选择。
   function attachZoneMatchups(units, zoneKeys) {
     const env = getEnv();
     if (!env) return;
-    const flatChart = env.flatChart;
-    const arceusIds = [493, 49301, 49302, 49303, 49304, 49305, 49306, 49307, 49308, 49309, 49310, 49311, 49312, 49313, 49314, 49315, 49316, 49317];
-    const arceusFacesByVar = { n: null, s: null };
-    const getArceusFaces = (variant) => {
-      if (arceusFacesByVar[variant]) return arceusFacesByVar[variant];
-      const list = [];
-      for (let i = 0; i < arceusIds.length; i++) {
-        const aid = arceusIds[i];
-        const rec = box[aid];
-        if (!rec || !rec[variant]) continue;
-        const e = pokemonById.get(aid);
-        if (!e) continue;
-        const ev = evaluatePokemonForUnderground(e, rec[variant].rank, variant === 's');
-        if (ev) list.push(ev);
-      }
-      arceusFacesByVar[variant] = list;
-      return list;
-    };
-
+    const chart = env.flatChart;
+    const facesByColor = new Map();
     for (const zk of zoneKeys) {
       const pool = env.ugZones[zk];
       if (!pool) continue;
-      const W = pool.wild.length;
-      const G = pool.guard.length;
-      for (let uIdx = 0; uIdx < units.length; uIdx++) {
-        const u = units[uIdx];
-        if (u.matchups[zk]) continue;
-        const faces = isArceusId(u.id) ? getArceusFaces(u.variant) : null;
-        const activeFaces = faces && faces.length > 1 ? faces : [u];
-        const wOa = new Float32Array(W);
-        const wWear = new Float32Array(W);
-        for (let i = 0; i < W; i++) {
-          let bestM = null;
-          for (let fi = 0; fi < activeFaces.length; fi++) {
-            const f = activeFaces[fi];
-            const m = scoring.fast1v1Metrics(f.realStats, f.t0, f.t1, f.moves, pool.wild[i], flatChart, 0.9);
-            if (!bestM || m.oa > bestM.oa) bestM = m;
-          }
-          wOa[i] = bestM.oa;
-          wWear[i] = bestM.wear;
+      const preview = new Map();
+      for (const unit of units) {
+        if (unit.matchups[zk]) continue;
+        let faces = null;
+        if (isArceusId(unit.id)) {
+          if (!facesByColor.has(unit.variant)) facesByColor.set(unit.variant, dispatchFaces(unit));
+          faces = facesByColor.get(unit.variant);
         }
-        const gOa = new Float32Array(G);
-        const gWear = new Float32Array(G);
-        const gCap = new Float32Array(G);
-        for (let j = 0; j < G; j++) {
-          let bestM = null;
-          for (let fi = 0; fi < activeFaces.length; fi++) {
-            const f = activeFaces[fi];
-            const m = scoring.fast1v1Metrics(f.realStats, f.t0, f.t1, f.moves, pool.guard[j], flatChart, 0.9);
-            if (!bestM || m.oa > bestM.oa) bestM = m;
+        const measure = (foe, index, values, wear, cap) => {
+          let selected = unit;
+          if (faces && faces.length > 1) {
+            let scores = preview.get(foe);
+            if (!scores) preview.set(foe, scores = new Map());
+            const choice = chooseFace(unit, faces, face => {
+              if (!scores.has(face)) scores.set(face, openingScore(face, foe, chart));
+              return scores.get(face);
+            });
+            selected = choice.face;
+            values[index] = choice.oa;
+          } else {
+            values[index] = openingScore(unit, foe, chart);
           }
-          gOa[j] = bestM.oa;
-          gWear[j] = bestM.wear;
-          gCap[j] = Math.pow(2, Math.max(-4, Math.min(3, bestM.oa)));
-        }
-        u.matchups[zk] = { wOa, wWear, gOa, gWear, gCap };
+          wear[index] = scoring.fast1v1Metrics(selected.realStats, selected.t0, selected.t1, selected.moves, foe, chart, 0.9).wear;
+          if (cap) cap[index] = 2 ** Math.max(-4, Math.min(3, values[index]));
+        };
+        const wOa = new Float32Array(pool.wild.length), wWear = new Float32Array(pool.wild.length);
+        const gOa = new Float32Array(pool.guard.length), gWear = new Float32Array(pool.guard.length);
+        const gCap = new Float32Array(pool.guard.length);
+        pool.wild.forEach((foe, i) => measure(foe, i, wOa, wWear));
+        pool.guard.forEach((foe, i) => measure(foe, i, gOa, gWear, gCap));
+        unit.matchups[zk] = { wOa, wWear, gOa, gWear, gCap };
       }
     }
   }
@@ -795,165 +970,267 @@
     };
   }
 
+  // v0.6.41 MULTI_HIT。招式表存的是合计期望威力，2–5 段的平均段数为 3.1。
+  const multiHit = new Map([
+    ...'double-kick bonemerang twineedle double-hit dual-chop gear-grind twin-beam double-iron-bash dragon-darts dual-wingbeat'.split(' ').map(k => [k, 2]),
+    ['surging-strikes',3], ['triple-dive',3], ['triple-kick',[10,20,30]], ['triple-axel',[20,40,60]],
+    ...'fury-attack fury-swipes pin-missile bullet-seed icicle-spear rock-blast arm-thrust bone-rush double-slap comet-punch spike-cannon barrage tail-slap water-shuriken scale-shot'.split(' ').map(k => [k, '2-5']),
+  ]);
+
+  function trainerActions(env, rand) {
+    function hits(move) {
+      const mode = multiHit.get(move.slug);
+      if (!mode || Array.isArray(mode)) return mode;
+      if (mode !== '2-5') return Array(mode).fill(move.basePower / mode);
+      const r = rand();
+      return Array(r < 0.35 ? 2 : r < 0.7 ? 3 : r < 0.85 ? 4 : 5).fill(Math.round(move.basePower / 3.1));
+    }
+
+    // Fs → zo 在实际行动时按最低伤害判断能否击倒，再按命中率、威力破同分。
+    function choose(actor, target, selected, ally) {
+      const a = actor.attackFace || actor.face, d = target.face;
+      const att = a.realStats, def = d.realStats;
+      const gap = 1.06 ** (att.level - def.level);
+      let finisher = null;
+      for (const move of a.battleMoves || a.moves) {
+        if (finisher && (move.acc < finisher.acc || (move.acc === finisher.acc && move.basePower <= finisher.basePower))) continue;
+        const eff = scoring.effFlat(env.flatChart, move.tIdx, d.t0, d.t1);
+        if (!eff) continue;
+        const stab = move.tIdx === a.t0 || move.tIdx === a.t1 ? 1.5 : 1;
+        const power = multiHit.get(move.slug) === '2-5' ? 2 * Math.round(move.basePower / 3.1)
+          : scoring.turnPower(move, actor.hp / actor.face.realStats.hp, target.hp / def.hp, actor.status, target.status);
+        const atk = move.isPhys ? att.atk * (actor.status === 1 && !move.condition?.fullAtk ? 0.75 : 1)
+          : att.spa * (actor.status === 2 ? 0.75 : 1);
+        const defense = (move.isPhys ? def.def : def.spd) * (target.status === (move.isPhys ? 5 : 3) ? 0.75 : 1);
+        const raw = (2 * att.level / 5 + 2) * power * atk / defense / 50 + 2;
+        const min = Math.max(1, Math.floor(raw * stab * eff * gap * 0.85));
+        if ((ally ? min : Math.max(1, Math.round(min * 0.9))) >= target.hp) finisher = move;
+      }
+      if (finisher) return finisher;
+      // 本体 _n 读取本体形态的变化招式，攻击借用的对方形态只用于伤害计算。
+      const source=actor.face;
+      const status=scoring.statusChoice(source.id,source.realStats.level ?? 100,source.meta?.ban,target,env.flatChart);
+      if (status && (rand() < scoring.statusRules.select || selected?.typeless)) return status;
+      return selected;
+    }
+    return { choose, hits };
+  }
+
+  // 地下与糖果共用单敌训练家战。由调用方管理阵容、换人、营地与跨场状态。
+  // 每次命中后只判一次附加异常，多段攻击不重复抽。控制抗性按本场成功次数共用。
+  function applyEffect(target,code,chance,rand) {
+    if (!code || !(chance>0) || target.hp<=0) return false;
+    if (code===7) code=scoring.triCodes[Math.floor(rand()*3)];
+    const lock=scoring.isLock(code);
+    if (rand() >= chance * (lock ? scoring.lockResist(target.locks||0) : 1)) return false;
+    if (!scoring.canApply(code,target.face.t0,target.face.t1)) return false;
+    if (code===6) {
+      if (target.confused) return false;
+      target.confused=2+Math.floor(rand()*4);
+      return true;
+    }
+    if (target.status) return false;
+    target.status=code;
+    target.bit=0;
+    if (lock) target.locks=(target.locks||0)+1;
+    if (code===5) target.sleep=1+Math.floor(rand()*3);
+    return true;
+  }
+
+  function createTrainerFight(flatChart, rand, onSend, actions = null) {
+    function chooseMove(actor, target) {
+      const a = actor.attackFace || actor.face, d = target.face;
+      return scoring.pickTurnMove(a.realStats, a.battleMoves || a.moves, d.realStats, d.t0, d.t1, flatChart,
+        actor.hp / actor.face.realStats.hp, target.hp / d.realStats.hp, actor.status, target.status, a.realStats.level ?? 100);
+    }
+
+    const rules=scoring.statusRules;
+    function finishTurn(actor) {
+      if (actor.status === 4 && actor.bit >= rules.paraTurns) actor.status = actor.bit = 0;
+      if (actor.status === 1 || actor.status === 2) {
+        actor.hp -= Math.max(1, Math.floor(actor.face.realStats.hp / 8));
+        if (++actor.bit >= rules.dot) actor.status = actor.bit = 0;
+      }
+    }
+
+    function strike(actor, target, move, isAlly) {
+      if (actor.status === 5) {
+        if (actor.sleep > 0) { actor.sleep--; return; }
+        actor.status = 0;
+      } else if (actor.status === 3) {
+        if (rand() >= rules.thaw) return;
+        actor.status = 0;
+      } else if (actor.status === 4) {
+        actor.bit++;
+        if (rand() < rules.para) {
+          finishTurn(actor);
+          return;
+        }
+      }
+      if (actor.confused && --actor.confused>0 && rand()<rules.confusion) {
+        const stats=actor.face.realStats;
+        actor.hp-=Math.max(1,Math.floor((2*(stats.level??100)/5+2)*40*stats.atk/stats.def/50+2));
+        finishTurn(actor);
+        return;
+      }
+      const a = actor.attackFace || actor.face, d = target.face;
+      if (actions) move = actions.choose(actor, target, move, isAlly);
+      if (move?.statusOnly) {
+        applyEffect(target,move.code,move.prob,rand);
+      } else if (move && (actor.missed || rand() * 100 <= move.acc)) {
+        actor.missed = false;
+        const att = a.realStats, def = d.realStats;
+        const power = scoring.turnPower(move, actor.hp / actor.face.realStats.hp, target.hp / def.hp, actor.status, target.status);
+        const atk = move.isPhys ? att.atk * (actor.status === 1 && !move.condition?.fullAtk ? 0.75 : 1)
+          : att.spa * (actor.status === 2 ? 0.75 : 1);
+        const defense = (move.isPhys ? def.def : def.spd) * (target.status === (move.isPhys ? 5 : 3) ? 0.75 : 1);
+        const stab = !move.typeless && (move.tIdx === a.t0 || move.tIdx === a.t1) ? 1.5 : 1;
+        const eff = move.typeless ? 1 : scoring.effFlat(flatChart, move.tIdx, d.t0, d.t1);
+        const level = att.level ?? 100;
+        const gap = 1.06 ** (level - (def.level ?? 100));
+        const hits = actions?.hits(move);
+        for (let h = 0; h < (hits?.length ?? 1); h++) {
+          const crit = rand() < 1 / 24 ? 1.5 : 1;
+          const raw = (2 * level / 5 + 2) * (hits ? hits[h] : power) * atk / defense / 50 + 2;
+          const damage = Math.max(1, Math.floor(raw * stab * eff * gap * crit * (0.85 + rand() * 0.15)));
+          target.hp -= isAlly ? damage : Math.max(1, Math.round(damage * 0.9));
+        }
+        if (target.hp>0) {
+          if (target.status===3 && move.tIdx===scoring.TYPE_IDX.fire) target.status=target.bit=0;
+          if (scoring.clearsStatus(move,target.status)) target.status=target.bit=target.sleep=0;
+          applyEffect(target,move.stCode,move.onHit,rand);
+        }
+      } else if (move) actor.missed = true;
+      finishTurn(actor);
+    }
+
+    function fight1v1(ally, foe, fallback) {
+      const face = ally.face;
+      let aMove = fallback || chooseMove(ally, foe);
+      if (!aMove) return null;
+      onSend?.(ally);
+      for (let turn = 0; turn < 200 && ally.hp > 0 && foe.hp > 0; turn++) {
+        if (turn && !fallback) aMove = chooseMove(ally, foe);
+        const fMove = chooseMove(foe, ally) || ((foe.attackFace?.battleMoves || foe.face.moves).length ? scoring.struggle : null);
+        const aSpe = face.realStats.spe * (ally.status === 4 ? 0.25 : 1);
+        const fSpe = foe.face.realStats.spe * (foe.status === 4 ? 0.25 : 1);
+        const first = aSpe > fSpe || (aSpe === fSpe && rand() < 0.5);
+        if (first) strike(ally, foe, aMove, true);
+        if (foe.hp > 0 && ally.hp > 0) strike(foe, ally, fMove, false);
+        if (!first && foe.hp > 0 && ally.hp > 0) strike(ally, foe, aMove, true);
+      }
+      return foe.hp <= 0;
+    }
+
+    return fight1v1;
+  }
+
+  // v0.6.401 UNDERGROUND / ht / ae / Be：100 层前无星级，350 层后额外强化。
+  function floorConfig(floor) {
+    const progress = Math.max(0, (floor - 100) / 50);
+    return {
+      level: Math.min(100, Math.round(30 + (floor - 1) * 0.7)),
+      rank: Math.min(5, Math.floor(progress)),
+      high: floor < 100 ? 0 : Math.min(5, Math.floor(progress) + 1),
+      chance: progress >= 5 ? 0 : progress % 1,
+      over: 1 + Math.max(0, floor - 350) * 0.01,
+      extra: 2 * Math.max(0, Math.min(1, (floor - 250) / 150)),
+    };
+  }
+
   function simulateTeamFloors(team, zoneKey, env, runs = 16, startFloor = 150) {
-    const k = team.length;
-    if (!k || !env?.ugZones?.[zoneKey]) return null;
-    const pool = env.ugZones[zoneKey];
+    const pool = env?.ugZones?.[zoneKey];
+    if (!team.length || !pool?.wild.length || !pool.guard.length) return null;
+    if (!Number.isInteger(runs) || runs < 1 || !Number.isInteger(startFloor) || startFloor < 1 || startFloor > MAX_FLOOR) {
+      throw new RangeError('模拟轮数或起始层无效');
+    }
     const flatChart = env.flatChart;
     const seedKey = `${zoneKey}|${runs}|${team.map((u) => `${u.unitKey}:${u.rank}:${u.mult.toFixed(3)}`).sort().join(',')}`;
     const rand = makeRng(hashSeed(seedKey));
-
-    const pickMove = (attStats, attMoves, defStats, defT0, defT1) => {
-      let best = 0, bestM = null;
-      for (let i = 0; i < attMoves.length; i++) {
-        const m = attMoves[i];
-        let eff = flatChart[m.tIdx * 18 + defT0];
-        if (defT1 >= 0) eff *= flatChart[m.tIdx * 18 + defT1];
-        if (eff <= 0) continue;
-        if (eff > 4) eff = 4;
-        const dmg = (0.84 * m.power * (m.isPhys ? attStats.atk : attStats.spa) / (m.isPhys ? defStats.def : defStats.spd) + 2) * eff * m.dmgFactor;
-        if (dmg > best) { best = dmg; bestM = m; }
-      }
-      return bestM;
-    };
-
-    const fight1v1 = (ally, foe) => {
-      let fHp = foe.curHp;
-      let aSt = 0, aStTurns = 0, fSt = 0, fStTurns = 0;
-      let aMissed = false, fMissed = false;
-      const aMv = pickMove(ally.realStats, ally.moves, foe, foe.t0, foe.t1);
-      const fMv = pickMove(foe, foe.moves, ally.realStats, ally.t0, ally.t1);
-      if (!aMv) return false;
-      const aEff = scoring.effFlat(flatChart, aMv.tIdx, foe.t0, foe.t1);
-      const aStab = (aMv.tIdx === ally.t0 || aMv.tIdx === ally.t1) ? 1.5 : 1;
-      const fEff = fMv ? scoring.effFlat(flatChart, fMv.tIdx, ally.t0, ally.t1) : 0;
-      const fStab = fMv && (fMv.tIdx === foe.t0 || fMv.tIdx === foe.t1) ? 1.5 : 1;
-
-      for (let turn = 0; turn < 70 && ally.hp > 0 && fHp > 0; turn++) {
-        const aSpe = ally.realStats.spe * (aSt === 4 ? 0.25 : 1);
-        const fSpe = foe.spe * (fSt === 4 ? 0.25 : 1);
-        const allyFirst = aSpe > fSpe || (aSpe === fSpe && rand() < 0.5);
-        for (let oi = 0; oi < 2 && ally.hp > 0 && fHp > 0; oi++) {
-          const isAlly = (oi === 0) ? allyFirst : !allyFirst;
-          if (isAlly) {
-            if (aSt === 3) { if (rand() < 0.2) aSt = 0; else continue; }
-            else if (aSt === 4) { aStTurns++; if (rand() < 0.25) { if (aStTurns >= 3) aSt = 0; continue; } }
-            let hit = true;
-            if (aMissed) aMissed = false;
-            else if (rand() * 100 > aMv.acc) { aMissed = true; hit = false; }
-            if (hit) {
-              const atkStat = aMv.isPhys ? ally.realStats.atk * (aSt === 1 ? 0.75 : 1) : ally.realStats.spa * (aSt === 2 ? 0.75 : 1);
-              const defStat = aMv.isPhys ? foe.def : foe.spd * (fSt === 3 ? 0.75 : 1);
-              const crit = rand() < (1 / 24) ? 1.5 : 1;
-              const dmg = Math.max(1, Math.floor((0.84 * aMv.power * atkStat / defStat + 2) * aStab * aEff * crit * (0.85 + rand() * 0.15)));
-              fHp -= dmg;
-              if (fHp > 0 && !fSt && aMv.stCode) {
-                const sc = aMv.stCode;
-                const imm = (sc === 1 && (foe.t0 === 1 || foe.t1 === 1)) || (sc === 3 && (foe.t0 === 5 || foe.t1 === 5)) || (sc === 2 && (foe.t0 === 7 || foe.t1 === 7 || foe.t0 === 16 || foe.t1 === 16));
-                if (!imm && rand() * (aMv.acc * 0.01) < aMv.stProb) { fSt = sc; fStTurns = 0; }
-              }
-            }
-            if (aSt === 4 && aStTurns >= 3) aSt = 0;
-            if (aSt === 1 || aSt === 2) { ally.hp -= Math.max(1, Math.floor(ally.realStats.hp / 8)); aStTurns++; if (aStTurns >= 5) aSt = 0; }
-          } else {
-            if (fSt === 3) { if (rand() < 0.2) fSt = 0; else continue; }
-            else if (fSt === 4) { fStTurns++; if (rand() < 0.25) { if (fStTurns >= 3) fSt = 0; continue; } }
-            let hit = Boolean(fMv && fEff > 0);
-            if (hit) {
-              if (fMissed) fMissed = false;
-              else if (rand() * 100 > fMv.acc) { fMissed = true; hit = false; }
-            }
-            if (hit) {
-              const atkStat = fMv.isPhys ? foe.atk * (fSt === 1 ? 0.75 : 1) : foe.spa * (fSt === 2 ? 0.75 : 1);
-              const defStat = fMv.isPhys ? ally.realStats.def : ally.realStats.spd * (aSt === 3 ? 0.75 : 1);
-              const crit = rand() < (1 / 24) ? 1.5 : 1;
-              const rawD = Math.max(1, Math.floor((0.84 * fMv.power * atkStat / defStat + 2) * fStab * fEff * crit * (0.85 + rand() * 0.15)));
-              ally.hp -= Math.max(1, Math.round(rawD * 0.9));
-              if (ally.hp > 0 && !aSt && fMv.stCode) {
-                const sc = fMv.stCode;
-                const imm = (sc === 1 && (ally.t0 === 1 || ally.t1 === 1)) || (sc === 3 && (ally.t0 === 5 || ally.t1 === 5)) || (sc === 2 && (ally.t0 === 7 || ally.t1 === 7 || ally.t0 === 16 || ally.t1 === 16));
-                if (!imm && rand() * (fMv.acc * 0.01) < fMv.stProb) { aSt = sc; aStTurns = 0; }
-              }
-            }
-            if (fSt === 4 && fStTurns >= 3) fSt = 0;
-            if (fSt === 1 || fSt === 2) { fHp -= Math.max(1, Math.floor(foe.hp / 8)); fStTurns++; if (fStTurns >= 5) fSt = 0; }
-          }
-        }
-      }
-      foe.curHp = fHp;
-      return fHp <= 0;
-    };
-
-    const makeFoe = (base, mult, baseMult) => {
-      const r = mult / baseMult;
-      return {
-        t0: base.t0, t1: base.t1, moves: base.moves, name: base.name,
-        hp: base.stats.hp * r, curHp: base.stats.hp * r,
-        atk: base.stats.atk * r, def: base.stats.def * r,
-        spa: base.stats.spa * r, spd: base.stats.spd * r, spe: base.stats.spe * r,
-      };
-    };
-
-    const floors = [];
+    const slots = team.map(origin => ({ origin, faces: dispatchFaces(origin) }));
+    const formUses = new Map();
     const killerCount = new Map();
-    for (let r = 0; r < runs; r++) {
-      const mons = team.map((u) => ({ ...u, hp: u.realStats.hp }));
-      let reached = startFloor - 1;
-      let alive = true;
-      for (let fl = startFloor; fl <= 520 && alive; fl++) {
-        const over = 1 + Math.max(0, fl - 350) * 0.01;
-        const rProg = (fl - 100) / 50;
-        const rollRank = () => {
-          if (rProg >= 5) return 5;
-          const hi = Math.floor(rProg) + 1;
-          return rand() < (rProg % 1) ? hi : hi - 1;
-        };
-        const extra = fl > 250 ? 2 * Math.min(1, (fl - 250) / 150) : 0;
-        const nFights = 1 + Math.floor(extra) + (rand() < (extra % 1) ? 1 : 0);
+    const floors = [];
+    let switches = 0, cappedRuns = 0, firstFloorLosses = 0;
 
-        for (let f = 0; f < nFights && alive; f++) {
-          const wIdx = Math.floor(rand() * pool.wild.length);
-          const foe = makeFoe(pool.wild[wIdx], Math.pow(1.15, rollRank()) * over, R5_MULT);
-          while (alive) {
-            let bestM = null, bestOa = -1e9;
-            for (let m = 0; m < k; m++) {
-              if (mons[m].hp <= 0) continue;
-              const oa = mons[m].matchups[zoneKey].wOa[wIdx];
-              if (oa > bestOa) { bestOa = oa; bestM = mons[m]; }
-            }
-            if (!bestM) { alive = false; killerCount.set(foe.name, (killerCount.get(foe.name) || 0) + 1); break; }
-            if (fight1v1(bestM, foe)) break;
-          }
+    // 同一趟模拟只缓存相同等级、星级和强化倍率的满血对位，不能缓存“该切哪一面”。
+    const enemyCache = new Map();
+    function buildEnemy(base, cfg, guard) {
+      const rank = (guard || (cfg.chance && rand() < cfg.chance)) ? cfg.high : cfg.rank;
+      const mult = (1.15 ** rank) * cfg.over * (guard ? 2 : 1);
+      const key = `${base.id}:${cfg.level}:${mult}:${Number(guard)}`;
+      if (base.id && enemyCache.has(key)) return enemyCache.get(key);
+      const entry = pokemonById.get(base.id);
+      const profile = weightData.profiles[base.id];
+      const stats = entry ? scaledStats(entry, cfg.level, mult) : base.stats;
+      const moves = profile ? scoring.getCompactMoves(scoring.usableMoves(profile[4], cfg.level), base.t0, base.t1, true) : base.moves;
+      const enemy = { id: base.id, name: base.name, t0: base.t0, t1: base.t1,
+        realStats: stats, stats, moves, scores: new Map() };
+      if (base.id) enemyCache.set(key, enemy);
+      return enemy;
+    }
+
+    const fight1v1 = createTrainerFight(flatChart, rand, ally => {
+      ally.missed = false;
+      const id = ally.face.id;
+      if (isArceusId(id)) formUses.set(id, (formUses.get(id) || 0) + 1);
+    }, trainerActions(env,rand));
+
+    function encounter(base, cfg, guard) {
+      const enemy = buildEnemy(base, cfg, guard);
+      const getScore = face => {
+        if (!enemy.scores.has(face)) enemy.scores.set(face, openingScore(face, enemy, flatChart));
+        return enemy.scores.get(face);
+      };
+      // 每次遭遇只判定一次，包括尚未上场的阿尔宙斯。队员倒下后不可借切换复活。
+      for (const slot of slots) {
+        if (slot.hp <= 0) continue;
+        if (slot.faces.length > 1) {
+          const next = chooseFace(slot.face, slot.faces, getScore);
+          if (changeFace(slot, next.face)) switches++;
+          slot.oa = next.oa;
+        } else slot.oa = getScore(slot.face);
+      }
+      const foe = { face: enemy, hp: enemy.realStats.hp, status: 0, bit: 0, sleep: 0, missed: false };
+      // 每个地下节点是独立战斗，主异常跨场保留，控制抗性和混乱从头计。
+      for (const slot of slots) slot.locks = slot.confused = 0;
+      const won = scoring.resolveEncounter(slots, foe, slot => slot.oa, fight1v1);
+      if (!won) {
+        const killer = (guard ? '守卫·' : '') + enemy.name;
+        killerCount.set(killer, (killerCount.get(killer) || 0) + 1);
+      }
+      return won;
+    }
+
+    for (let run = 0; run < runs; run++) {
+      healTeam(slots);
+      let reached = startFloor - 1;
+      for (let fl = startFloor; fl <= MAX_FLOOR; fl++) {
+        const cfg = floorConfig(fl);
+        const count = 1 + Math.floor(cfg.extra) + Number(rand() < cfg.extra % 1);
+        let alive = true;
+        for (let f = 0; f < count && alive; f++) {
+          alive = encounter(pool.wild[Math.floor(rand() * pool.wild.length)], cfg, false);
         }
         if (!alive) break;
-        if (rand() < 0.17) { for (const m of mons) m.hp = m.realStats.hp; }
-        if (fl % 10 === 0) {
-          for (const m of mons) m.hp = m.realStats.hp;
-          const gIdx = Math.floor(rand() * pool.guard.length);
-          const gRank = Math.min(5, Math.floor(rProg) + 1);
-          const foe = makeFoe(pool.guard[gIdx], Math.pow(1.15, gRank) * over * 2, R5_MULT * 2);
-          while (alive) {
-            let bestM = null, bestOa = -1e9;
-            for (let m = 0; m < k; m++) {
-              if (mons[m].hp <= 0) continue;
-              const oa = mons[m].matchups[zoneKey].gOa[gIdx];
-              if (oa > bestOa) { bestOa = oa; bestM = mons[m]; }
-            }
-            if (!bestM) { alive = false; killerCount.set(`守卫·${foe.name}`, (killerCount.get(`守卫·${foe.name}`) || 0) + 1); break; }
-            if (fight1v1(bestM, foe)) break;
-          }
-        }
-        if (alive) reached = fl;
+        const camp = rand() < 0.17;
+        const guard = fl % 10 === 0;
+        if (camp || guard) healTeam(slots);
+        if (guard && !encounter(pool.guard[Math.floor(rand() * pool.guard.length)], cfg, true)) break;
+        reached = fl;
       }
+      if (reached === MAX_FLOOR) cappedRuns++;
+      if (reached < startFloor) firstFloorLosses++;
       floors.push(reached);
     }
     floors.sort((a, b) => a - b);
     let topKiller = null, topKC = 0;
-    for (const [kn, kc] of killerCount.entries()) {
+    for (const [kn, kc] of killerCount) {
       if (kc > topKC) { topKC = kc; topKiller = kn; }
     }
     return {
-      runs,
+      runs, startFloor, maxFloor: MAX_FLOOR, cappedRuns, firstFloorLosses, switches,
+      formUses: Object.fromEntries(formUses),
       avg: floors.reduce((a, b) => a + b, 0) / floors.length,
       med: floors[Math.floor(floors.length / 2)],
       p25: floors[Math.floor(floors.length * 0.25)],
@@ -997,7 +1274,12 @@
         if (i < bySolo.length) addUnit(bySolo[i]);
         if (i < bySpec.length) addUnit(bySpec[i]);
       }
-      if (merged.length < targetPoolSize) {
+      // 每个颜色至少保留一个阿尔宙斯入口，防止单形态初筛漏掉切换收益。
+    for (const variant of ['n', 's']) {
+      const arc = byPower.find(u => isArceusId(u.id) && u.variant === variant);
+      if (arc) addUnit(arc);
+    }
+    if (merged.length < targetPoolSize) {
         for (const u of byPower) {
           addUnit(u);
           if (merged.length >= targetPoolSize) break;
@@ -1052,7 +1334,7 @@
       }
     }
 
-    // 2. 多轮局部搜索（替补替换 + 跨队 2-opt 交换），直达全局协同最优
+    // 2. 多轮局部搜索（替补替换 + 跨队 2-opt 交换）
     const bayScores = bayMembers.map((m, bi) => evalTeamSynergy(m, activeZoneKeys[bi], env, softDupPenalty).score);
     for (let iter = 0; iter < 6; iter++) {
       let improved = false;
@@ -1185,7 +1467,7 @@
       teams[bi].picks = picksWithRole;
       teams[bi].totalPower = syn.score;
       teams[bi].synergy = syn;
-      teams[bi].sim = simulateTeamFloors(members, zk, env, deepSimRuns, 150);
+      teams[bi].sim = simulateTeamFloors(members, zk, env, deepSimRuns, simulationStart);
     }
 
     return { teams, unitCount: units.length, slotCount };
@@ -1199,22 +1481,26 @@
       showToast(`${entry.name} 在游戏中没有异色形态`);
       return;
     }
-    const cur = box[id] ? { ...box[id] } : {};
+    const nextBox = { ...box };
+    const cur = { ...box[id] };
+    let nextMeta = boxMeta;
+    const key = `${id}:${variant}`;
     if (rankOrNull === null) {
       delete cur[variant];
-      delete boxMeta[`${id}:${variant}`];
-      excludedUnitKeys.delete(`${id}:${variant}`);
+      nextMeta = { ...boxMeta };
+      delete nextMeta[key];
     } else {
       cur[variant] = { rank: clampRank(rankOrNull) };
     }
-    if (!cur.n && !cur.s) delete box[id];
-    else box[id] = cur;
+    if (!cur.n && !cur.s) delete nextBox[id];
+    else nextBox[id] = cur;
 
-    saveBox();
-    saveBoxMeta();
+    if (!commitBox(nextBox, nextMeta)) return false;
+    if (rankOrNull === null) excludedUnitKeys.delete(key);
     renderBoxTab();
     renderDispatchPanel();
     notifyBoxChange();
+    return true;
   }
 
   function loadStarterBox() {
@@ -1244,11 +1530,12 @@
       [462,   { s: { rank: 5 } }], // 自爆磁怪
       [248,   { s: { rank: 5 } }], // 班基拉斯
     ];
+    const nextBox = { ...box };
     for (const [id, rec] of presets) {
-      if (!box[id] && pokemonById.has(id)) box[id] = rec;
+      if (!nextBox[id] && pokemonById.has(id)) nextBox[id] = rec;
     }
+    if (!commitBox(nextBox)) return;
     boxView = 'owned';
-    saveBox();
     renderBoxTab();
     renderDispatchPanel();
     notifyBoxChange();
@@ -1286,8 +1573,7 @@
       ? (owned ? '点击从电脑移除此异色个体' : `点击录入异色个体（${REGION_NAMES[getRegionGen(entry) - 1]}异色图鉴加成 +${shinyBonusPct}%）`)
       : (owned ? '点击从电脑移除此普通个体' : '点击录入普通个体（独立等阶）');
     toggleBtn.onclick = () => {
-      setBoxVariant(entry.id, variant, owned ? null : 0);
-      if (onAfterChange) onAfterChange();
+      if (setBoxVariant(entry.id, variant, owned ? null : 0) && onAfterChange) onAfterChange();
     };
 
     const rankBar = el('div', '', 'box-rank-bar');
@@ -1297,8 +1583,7 @@
       const mult = getMultiplier(r, isShiny, entry);
       rb.title = `${isShiny ? `异色(+${shinyBonusPct}%)` : '普通'} 等阶 ★${r}（总能力倍率 ×${num2.format(mult)}）`;
       rb.onclick = () => {
-        setBoxVariant(entry.id, variant, r);
-        if (onAfterChange) onAfterChange();
+        if (setBoxVariant(entry.id, variant, r) && onAfterChange) onAfterChange();
       };
       rankBar.append(rb);
     }
@@ -1325,8 +1610,12 @@
       slider.step = '1';
       slider.value = String(pct);
       slider.oninput = () => {
-        shinyDexPct[idx] = Number(slider.value);
-        saveShinyDex();
+        const next = shinyDexPct.slice();
+        next[idx] = Number(slider.value);
+        if (!saveShinyDex(next)) {
+          slider.value = String(shinyDexPct[idx]);
+          return;
+        }
         bonusSpan.textContent = `${shinyDexPct[idx]}% → +${Math.floor(shinyDexPct[idx] / 10) * 2}%`;
         renderBoxTab();
         renderDispatchPanel();
@@ -1361,8 +1650,7 @@
 
     $('box-btn-preset').onclick = loadStarterBox;
     $('box-btn-shinydex-reset').onclick = () => {
-      shinyDexPct = [50, 50, 50, 50, 50, 50];
-      saveShinyDex();
+      if (!saveShinyDex([50, 50, 50, 50, 50, 50])) return;
       renderShinyDexPanel();
       renderBoxTab();
       renderDispatchPanel();
@@ -1372,6 +1660,11 @@
     renderShinyDexPanel();
     $('box-btn-jump-dispatch').onclick = () => {
       switchTab('tab-underground');
+      $('ug-dispatch-tab').click();
+      if (dispatchView !== 'bays') {
+        dispatchView = 'bays';
+        renderDispatchPanel();
+      }
       setTimeout(() => $('ug-dispatch-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     };
     $('box-btn-jump-daily').onclick = () => {
@@ -1402,21 +1695,8 @@
     const handleImportFile = (file) => {
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || ''));
-          const info = importBoxPayload(parsed);
-          if (info.format === 'pc-box-1') {
-            showToast(
-              `已覆盖导入 ${info.totalUnique} 只独立个体（原文件 ${info.rawCount} 只 · 保留 ${info.withTaste} 只口味 / ${info.withBan} 只禁招）${info.autoPct ? '，6 地区异色图鉴已自动同步！' : ''}`
-            );
-          } else {
-            showToast(`已覆盖导入 ${info.totalUnique} 只独立个体！`);
-          }
-        } catch {
-          showToast('JSON 文件格式无效，请确认上传的是 pokecatch-box.json 或本站导出的存档');
-        }
-      };
+      reader.onload = () => importBoxText(String(reader.result || ''));
+      reader.onerror = () => showToast('读取文件失败，已保留原电脑');
       reader.readAsText(file);
     };
 
@@ -1441,12 +1721,9 @@
       const cnt = getAllOwnedUnits(true).length;
       if (!cnt) { showToast('电脑当前已为空'); return; }
       if (!confirm(`确定要清空宝可梦电脑中已录入的 ${cnt} 只宝可梦吗？（建议先导出备份）`)) return;
-      box = {};
-      boxMeta = {};
+      if (!commitBox({}, {})) return;
       excludedUnitKeys.clear();
       excludeHistory.length = 0;
-      saveBox();
-      saveBoxMeta();
       renderBoxTab();
       renderDispatchPanel();
       notifyBoxChange();
@@ -1456,7 +1733,7 @@
     $('box-btn-export').onclick = () => {
       $('io-title').textContent = '导出我的宝可梦电脑存档 JSON';
       $('io-desc').textContent = '复制以下 JSON 可随时备份或迁移到其他浏览器（含普通/异色、等级、口味与禁招元数据）：';
-      $('io-textarea').value = JSON.stringify({ version: 3, box, boxMeta, bays: bayConfigs, shinyDexPct }, null, 2);
+      $('io-textarea').value = JSON.stringify(boxSnapshot(), null, 2);
       $('io-action-btn').textContent = '📋 复制到剪贴板';
       $('io-action-btn').onclick = async () => {
         try {
@@ -1470,25 +1747,20 @@
       $('io-dialog').showModal();
     };
 
+    $('box-btn-restore').onclick = () => {
+      let backup;
+      try { backup = localStorage.getItem(IMPORT_BACKUP_KEY); }
+      catch { showToast('无法读取本地备份，请检查浏览器存储权限'); return; }
+      if (!backup) { showToast('暂无导入前的电脑备份'); return; }
+      importBoxText(backup);
+    };
+
     $('box-btn-import').onclick = () => {
-      $('io-title').textContent = '导入宝可梦电脑存档 JSON（覆盖当前电脑）';
-      $('io-desc').textContent = '粘贴书签导出的 pokecatch-box.json（pc-box-1）或本站导出的存档 JSON，确认后将直接覆盖现有电脑数据：';
+      $('io-title').textContent = '导入宝可梦电脑存档 JSON';
+      $('io-desc').textContent = '粘贴书签导出的 pokecatch-box.json 或本站的电脑存档，预览并确认后才会覆盖。';
       $('io-textarea').value = '';
-      $('io-action-btn').textContent = '✅ 确认覆盖导入';
-      $('io-action-btn').onclick = () => {
-        try {
-          const parsed = JSON.parse($('io-textarea').value);
-          const info = importBoxPayload(parsed);
-          $('io-dialog').close();
-          if (info.format === 'pc-box-1') {
-            showToast(`已覆盖导入 ${info.totalUnique} 只个体（含 ${info.withTaste} 只口味 / ${info.withBan} 只禁招）并自动同步 6 地区异色图鉴！`);
-          } else {
-            showToast(`已覆盖导入 ${info.totalUnique} 只独立个体！`);
-          }
-        } catch {
-          showToast('JSON 格式无效，请检查后重试');
-        }
-      };
+      $('io-action-btn').textContent = '预览导入';
+      $('io-action-btn').onclick = () => importBoxText($('io-textarea').value, true);
       $('io-dialog').showModal();
     };
 
@@ -1529,6 +1801,7 @@
   }
 
   function renderBoxTab() {
+    if (app.deferTab?.('tab-box', renderBoxTab)) return;
     renderBoxStats();
     for (const btn of document.querySelectorAll('[data-box-view]')) {
       btn.classList.toggle('active', btn.dataset.boxView === boxView);
@@ -1660,27 +1933,40 @@
       };
     }
 
+    const startSelect = $('dispatch-start-floor');
+    for (const floor of START_FLOORS) startSelect.add(new Option(String(floor), String(floor)));
+    startSelect.value = String(simulationStart);
+    startSelect.onchange = () => {
+      const value = Number(startSelect.value);
+      if (!START_FLOORS.includes(value)) return;
+      simulationStart = value;
+      deepSimRuns = 16;
+      renderDispatchPanel();
+    };
+
     $('dispatch-team-size').value = String(teamSize);
     $('dispatch-team-size').onchange = (e) => {
-      teamSize = Number(e.target.value) || 3;
-      deepSimRuns = 16;
-      saveBays();
+      if (!saveBays({ teamSize: Number(e.target.value) || 3 })) {
+        e.target.value = String(teamSize);
+        return;
+      }
       renderDispatchPanel();
     };
 
     $('dispatch-no-dup-species').checked = strictNoDupSpecies;
     $('dispatch-no-dup-species').onchange = (e) => {
-      strictNoDupSpecies = e.target.checked;
-      deepSimRuns = 16;
-      saveBays();
+      if (!saveBays({ strictNoDupSpecies: e.target.checked })) {
+        e.target.checked = strictNoDupSpecies;
+        return;
+      }
       renderDispatchPanel();
     };
 
     $('dispatch-btn-deep-sim').onclick = () => {
       if (!lastComputedTeams.length) return;
-      deepSimRuns = deepSimRuns >= 60 ? 60 : 60;
+      deepSimRuns = 60;
       renderDispatchPanel();
-      showToast('已完成 60 轮实机引擎蒙特卡洛深度验算（150 层起跳，不含口味方块加成）');
+      showToast(`已从第 ${simulationStart} 层起模拟 60 轮，计入已录入口味`);
     };
 
     $('dispatch-btn-open-box').onclick = () => switchTab('tab-box');
@@ -1735,13 +2021,16 @@
       sel.value = zKey;
       sel.onchange = () => {
         const nextVal = sel.value;
+        const bays = bayConfigs.slice();
         if (nextVal) {
           const dupIdx = bayConfigs.findIndex((k, i) => i !== idx && k === nextVal);
-          if (dupIdx !== -1) bayConfigs[dupIdx] = bayConfigs[idx];
+          if (dupIdx !== -1) bays[dupIdx] = bays[idx];
         }
-        bayConfigs[idx] = nextVal;
-        deepSimRuns = 16;
-        saveBays();
+        bays[idx] = nextVal;
+        if (!saveBays({ bays })) {
+          sel.value = zKey;
+          return;
+        }
         renderBaySelectors();
         renderDispatchPanel();
       };
@@ -1752,6 +2041,7 @@
   }
 
   function renderDispatchPanel() {
+    if (app.deferTab?.('tab-underground', renderDispatchPanel)) return;
     for (const btn of document.querySelectorAll('[data-dispatch-view]')) {
       btn.classList.toggle('active', btn.dataset.dispatchView === dispatchView);
     }
@@ -1785,6 +2075,7 @@
 
     $('dispatch-bay-controls-wrap').hidden = dispatchView !== 'bays';
     deepSimBtn.hidden = dispatchView !== 'bays';
+    $('dispatch-start-control').hidden = dispatchView !== 'bays';
     const out = $('dispatch-result-grid');
     out.replaceChildren();
 
@@ -1809,10 +2100,13 @@
         : '🚫 一键排除当前队伍';
       deepSimBtn.textContent = deepSimRuns >= 60 ? '⚡ 已深度验算 (60轮)' : '⚡ 深度模拟 (60轮)';
 
-      $('dispatch-summary').textContent =
-        `已按 v0.6.35 12 主题实机 autoSwitch 联防模型规划 ${activeBays.length} 支最优队伍（已派 ${filled}/${slotCount} 席 · 四队实机均层约 ${num1.format(avgFloorAll)} 层` +
-        (strictNoDupSpecies ? ' · 严禁同物种同队' : ' · 软优先拆分同物种') +
-        (unitCount < slotCount ? ` · 当前可用仅 ${unitCount} 只` : '') + ' · 注：含满口味方块通常再 +5~12 层）';
+      const simulated = teams.filter(t => t.sim);
+      const caps = simulated.reduce((sum, t) => sum + t.sim.cappedRuns, 0);
+      $('dispatch-summary').textContent = simulated.length
+        ? `已派 ${filled}/${slotCount} 席 · ${simulated.length} 队从第 ${simulationStart} 层出发 · 每队 ${deepSimRuns} 轮 · 平均通过 ${num1.format(avgFloorAll)} 层`
+          + (caps ? ` · ${caps} 轮达到 ${MAX_FLOOR} 层上限` : '')
+          + (strictNoDupSpecies ? ' · 严禁同物种同队' : ' · 优先拆分同物种')
+        : '没有可用队员，请检查排除项和电脑。';
 
       teams.forEach((team) => {
         const z = zoneByKey.get(team.zoneKey);
@@ -1889,6 +2183,26 @@
           });
         }
         card.append(head, list);
+        if (team.sim) {
+          const sim = team.sim;
+          if (team.picks.length < 3) {
+            card.append(el('div', '不足 3 只，仅供模拟参考。游戏内需补齐队员。', 'dispatch-bay-foot'));
+          }
+          if (sim.firstFloorLosses) {
+            card.append(el('div', `${sim.firstFloorLosses}/${sim.runs} 轮未通过起始层（第 ${sim.startFloor} 层）`, 'dispatch-bay-foot'));
+          }
+          if (sim.cappedRuns) card.append(el('div', `${sim.cappedRuns}/${sim.runs} 轮达到 ${sim.maxFloor} 层上限`, 'dispatch-bay-foot'));
+          if (team.picks.some(p => isArceusId(p.unit.id))) {
+            const detail = el('details', '', 'dispatch-bay-foot');
+            const forms = Object.entries(sim.formUses).sort((a, b) => b[1] - a[1]);
+            detail.append(el('summary', `阿尔宙斯 · 场均切换 ${num1.format(sim.switches / sim.runs)} 次`));
+            detail.append(el('div', forms.length
+              ? '实际出战次数（全部轮次） ' + forms.map(([id, count]) => pokemonById.get(Number(id)).name + ' ×' + count).join('、')
+              : '本次模拟未上场。'));
+            detail.append(el('div', '切换次数包含候场时的变化。卡片显示初始形态和单体战力。'));
+            card.append(detail);
+          }
+        }
         if (team.sim?.topKiller) {
           const foot = el('div', `协同分 ${num1.format(team.totalPower)} · ${team.sim.runs}轮验算常见终结者：${team.sim.topKiller}`, 'dispatch-bay-foot');
           card.append(foot);
@@ -1909,7 +2223,7 @@
       const weakest = zoneStats.reduce((a, b) => (b.top3Avg < a.top3Avg ? b : a));
       const strongest = zoneStats.reduce((a, b) => (b.top3Avg > a.top3Avg ? b : a));
       $('dispatch-summary').textContent =
-        `我的电脑 12 主题实力概览（v0.6.35 真实野怪+守卫池）· 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
+        `12 主题单体实力（按录入形态独立评分，不含自动切换）· 最强主题：${strongest.z.icon}${strongest.z.name}（前三均分 ${num1.format(strongest.top3Avg)}）· 最需补强：${weakest.z.icon}${weakest.z.name}（前三均分 ${num1.format(weakest.top3Avg)}）`;
 
       for (const { z, ranked, top3Avg } of zoneStats) {
         const isWeakest = z.key === weakest.z.key && zoneStats.length > 1;
@@ -1996,7 +2310,7 @@
     },
     getAllOwnedUnits,
     getUnitMeta,
-    calcTasteMult,
+    calcTasteMult, tasteCandidates,
     calcUnitRealStats,
     getUnitMoves,
     isValidTeam,
@@ -2005,6 +2319,8 @@
     evaluatePokemonForUnderground,
     computeOptimalDispatch,
     simulateTeamFloors,
+    trainer: { trainerActions, applyEffect, createTrainerFight, scaledStats, openingTurns },
+    underground: { chooseFace, changeFace, healTeam, floorConfig, openingScore, dispatchFaces },
     getMultiplier,
     getRegionGen,
     getShinyBonusFactor,

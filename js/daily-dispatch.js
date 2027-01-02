@@ -1,8 +1,7 @@
 'use strict';
 
-// 🍬 每日活动智能配队引擎（v0.6.32 源码实机还原）
-// 1. 糖果工厂 (CandyRun)：18 属性完整真实敌池（破解游戏内置仅看前 10 种族值的盲区）+ 6 人 autoSwitch 联防优化器 + 蒙特卡洛预期层数
-// 2. 宝可方块首领 (BlocBoss)：16 只大胃王首领 × 6 种口味（含周末全口味）+ 1:1 150秒实时时间轴 DPS/生存竞速优化器
+// 每日活动推荐与估算。v0.6.41 敌池和异常规则，方块首领使用独立伤害时间轴。
+// 两项活动共用电脑个体，使用各自的战斗规则和临时排除名单。
 (function () {
   const app = window.PCApp;
   const scoring = window.PCScoring;
@@ -19,7 +18,7 @@
   const scoringTypes = new Map(TYPES.map(({ id, key }) => [id, key]));
   const num1 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
   const num0 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
-  const R5_MULT = Math.pow(1.15, 5);
+  const { createTrainerFight, scaledStats, openingTurns } = pcBox.trainer;
 
   const DAILY_STORAGE_KEY = 'pokecatch-zh-daily-v1';
   const TASTE_MODES = [
@@ -28,7 +27,7 @@
     { key: 'spa', name: '特攻 +20%', cube: '蓝·涩方块', icon: '❄️', tip: '首领特攻 +20%，注意特防抗性与 AOE' },
     { key: 'spd', name: '特防 +20%', cube: '绿·苦方块', icon: '🌿', tip: '首领特防 +20%，优先派物攻手突破' },
     { key: 'spe', name: '速度 +20%', cube: '粉·甜方块', icon: '🍬', tip: '首领出手频率 +20%（每 4.17 秒一次）' },
-    { key: 'all', name: '周末全口味', cube: '五色轮流+神奇糖', icon: '🌈', tip: '周末专属多阶段奖励，无单属性强化，含额外神奇糖果阶段' },
+    { key: 'all', name: '周末全口味', cube: '五色方块和彩虹能量方块', icon: '🌈', tip: '周末专属多阶段奖励，无单属性强化，部分阶段奖励彩虹能量方块' },
   ];
   const TASTE_LABELS = { atk: '攻', def: '防', spa: '特攻', spd: '特防', spe: '速' };
 
@@ -42,6 +41,7 @@
   let dailySub = 'candy'; // 'candy' | 'bloc'
   let candyType = 'normal';
   let candyMaxDex = 721;
+  let candyDay = ''; // 只用于本次页面的排敌复核，不改动原有偏好或电脑存档。
   let candyStrictNoDup = false;
   let candyDeepRuns = 16;
   const candyExcluded = new Set();
@@ -67,13 +67,16 @@
     } catch {}
   }
 
-  function saveDailyState() {
+  function saveDailyState(patch) {
+    const next = { dailySub, candyType, candyMaxDex, candyStrictNoDup, blocBossId, blocTaste, blocStrictNoDup, ...patch };
     try {
-      localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify({
-        dailySub, candyType, candyMaxDex, candyStrictNoDup,
-        blocBossId, blocTaste, blocStrictNoDup,
-      }));
-    } catch {}
+      localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      showToast('每日活动设置未保存，请检查浏览器存储空间和权限');
+      return false;
+    }
+    ({ dailySub, candyType, candyMaxDex, candyStrictNoDup, blocBossId, blocTaste, blocStrictNoDup } = next);
+    return true;
   }
 
   // ==================== 确定性 PRNG ====================
@@ -84,13 +87,8 @@
   }
 
   function makeRng(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6D2B79F5) >>> 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    let state = seed % 2147483647 || 1;
+    return () => (state = state * 16807 % 2147483647) / 2147483647;
   }
 
   function getEnv() {
@@ -113,18 +111,18 @@
   }
 
   function formatDamage(n) {
-    if (n >= 1e6) return `${num1.format(n / 1e4)}万`;
     if (n >= 1e4) return `${num1.format(n / 1e4)}万`;
     return num0.format(n);
   }
 
-  // ==================== 1. 🍬 糖果工厂引擎（6 人联防优化 + 实机蒙特卡洛） ====================
+  // ==================== 1. 🍬 糖果工厂引擎（6 人联防优化 + 蒙特卡洛） ====================
   const candyPoolCache = new Map();
   function getCandyPool(typeKey, maxDex) {
     const ck = `${typeKey}|${maxDex}`;
     if (candyPoolCache.has(ck)) return candyPoolCache.get(ck);
-    const ids = (engData.candyPools?.[typeKey] || []).filter((id) => id <= maxDex);
-    const benchMult = Math.pow(1.15, 3); // 70~75 层 ★3 基准敌池
+    // v0.6.41 CandyRun 按已解锁编号判断后续进化，候选不足 6 种时放宽。
+    const ids = engData.candyByDex[maxDex]?.[typeKey] || [];
+    const benchMult = Math.pow(1.15, 3); // 第 71–74 层的预选基准
     const foes = [];
     for (const id of ids) {
       const entry = pokemonById.get(id);
@@ -134,9 +132,10 @@
       const t0 = scoring.TYPE_IDX[types[0]] ?? 0;
       const t1 = types[1] ? (scoring.TYPE_IDX[types[1]] ?? -1) : -1;
       const moves = scoring.getCompactMoves(prof[4], t0, t1);
-      const stats = scoring.calcRealStats(entry.stats, benchMult, null, 1);
+      const stats = scaledStats(entry, 100, benchMult);
       foes.push({
-        id, name: entry.name, entry, t0, t1, types, moves, stats, baseStats: entry.stats,
+        id, name: entry.name, entry, t0, t1, types, moves, stats, realStats: stats,
+        battleMoves: scoring.getCompactMoves(prof[4], t0, t1, true), baseStats: entry.stats, mult: benchMult,
       });
     }
     candyPoolCache.set(ck, foes);
@@ -195,7 +194,7 @@
     for (let m = 0; m < k; m++) if (load[m] > maxLoad) maxLoad = load[m];
     const bottleneck = maxLoad / N;
 
-    // 5 层连战（约 24 场无回血）：兼顾全池均损、高危复合属性陷阱(worstAvg)、6 血条负载均衡与替补深度
+    // 两个营地之间 4 层连战（24 场无回血）：兼顾全池均损、高危复合属性陷阱(worstAvg)、6 血条负载均衡与替补深度
     const eff = 0.36 * avgBest + 0.24 * (bottleneck * k * 0.42) + 0.16 * avgSec + 0.24 * worstAvg;
     const sizeFactor = k / 6;
     let score = Math.max(1, sizeFactor * (160 * Math.log(1 / (eff + 0.035) + 1) + 40));
@@ -218,180 +217,129 @@
     };
   }
 
-  function simulateCandyFloors(team, typeKey, pool, env, runs = 16) {
-    const k = team.length;
-    const N = pool.length;
-    if (!k || !N || !env) return null;
-    const flatChart = env.flatChart;
-    const cfg = engData.candyCfg || { enemySize: 6, curve: [[1, 80], [56, 100]], rankFrom: 60, rankEvery: 5, overAfter: 0.04, camp: 5 };
-    const avgLv = team.reduce((s, u) => s + (u.level || 100), 0) / k;
-    const startFloor = avgLv >= 90 ? 46 : 1;
+  const CANDY_LIMIT = 180; // 网站的安全上限，不是游戏层数上限。
+  function candyFloor(fl) {
+    const cfg = engData.candyCfg;
+    const [[f0,l0],[f1,l1]] = cfg.curve;
+    const level = Math.min(l1, Math.floor(l0 + (l1-l0) * (fl-f0) / (f1-f0)));
+    const rank = fl < cfg.rankFrom ? 0 : Math.min(5, 1 + Math.floor((fl-cfg.rankFrom) / cfg.rankEvery));
+    const over = 1 + cfg.overAfter * Math.max(0, fl - (cfg.rankFrom + 4 * cfg.rankEvery));
+    const camp = fl % cfg.camp === 0;
+    const rare = fl >= 10 && (fl <= 30 ? fl % 10 === 0 : (fl - 30) % 20 === 0) ? 5 : 0;
+    return { level, rank, mult: 1.15 ** rank * over, camp, rare };
+  }
 
-    const seedKey = `candy|${typeKey}|${N}|${runs}|${team.map((u) => `${u.unitKey}:${u.rank}:${u.level}:${u.mult.toFixed(3)}`).sort().join(',')}`;
-    const rand = makeRng(hashSeed(seedKey));
+  function candyOpponents(pool, day, floor) {
+    if (candyFloor(floor).camp) return [];
+    const draw = makeRng(hashSeed(`candy|${day}|${floor}`));
+    return Array.from({ length: engData.candyCfg.enemySize }, () => pool[Math.floor(draw() * pool.length)]);
+  }
 
-    // Precompute wOa per unit against pool for fast autoSwitch
-    const oaTable = team.map((u) => {
-      const arr = new Float32Array(N);
-      for (let i = 0; i < N; i++) {
-        arr[i] = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool[i], flatChart, 1.0).oa;
-      }
-      return arr;
-    });
-
-    const pickMove = (attStats, attMoves, defStats, defT0, defT1) => {
-      let best = 0, bestM = null;
-      for (let i = 0; i < attMoves.length; i++) {
-        const m = attMoves[i];
-        let eff = flatChart[m.tIdx * 18 + defT0];
-        if (defT1 >= 0) eff *= flatChart[m.tIdx * 18 + defT1];
-        if (eff <= 0) continue;
-        if (eff > 4) eff = 4;
-        const dmg = (0.84 * m.power * (m.isPhys ? attStats.atk : attStats.spa) / (m.isPhys ? defStats.def : defStats.spd) + 2) * eff * m.dmgFactor;
-        if (dmg > best) { best = dmg; bestM = m; }
-      }
-      return bestM;
+  // 百变怪仅在攻击时复制目标的物种、属性和可学招式，防御仍用自身数值。
+  function candyAttacker(unit, target) {
+    if (unit.id !== 132 || target.id === 132) return unit;
+    const level = unit.realStats.level;
+    const raw = scoring.usableMoves(weightData.profiles[target.id][4], level, unit.meta?.ban,target.id);
+    return {
+      t0: target.t0, t1: target.t1,
+      realStats: scaledStats(target.entry, level, unit.mult, unit.meta),
+      battleMoves: scoring.getCompactMoves(raw, target.t0, target.t1, true),
     };
+  }
 
-    const fight1v1 = (ally, foe) => {
-      let fHp = foe.curHp;
-      let aSt = 0, aStT = 0, fSt = 0, fStT = 0;
-      let aMiss = false, fMiss = false;
-      const aMv = pickMove(ally.realStats, ally.moves, foe, foe.t0, foe.t1);
-      const fMv = pickMove(foe, foe.moves, ally.realStats, ally.t0, ally.t1);
-      if (!aMv) return false;
-      const aEff = scoring.effFlat(flatChart, aMv.tIdx, foe.t0, foe.t1);
-      const aStab = (aMv.tIdx === ally.t0 || aMv.tIdx === ally.t1) ? 1.5 : 1;
-      const fEff = fMv ? scoring.effFlat(flatChart, fMv.tIdx, ally.t0, ally.t1) : 0;
-      const fStab = fMv && (fMv.tIdx === foe.t0 || fMv.tIdx === foe.t1) ? 1.5 : 1;
-      const aLvK = (2 * (ally.level || 100) / 5 + 2) / 50;
-      const fLvK = (2 * foe.level / 5 + 2) / 50;
+  function candyMatchup(unit, enemy, chart) {
+    const attack = candyAttacker(unit, enemy);
+    const counter = candyAttacker(enemy, unit);
+    const turns = (a, d) => openingTurns(a.realStats, a.battleMoves || a.moves, a.t0, a.t1,
+      d.realStats, d.t0, d.t1, chart);
+    const outTurns = turns(attack, enemy), inTurns = turns(counter, unit);
+    const oa = Math.log2(inTurns / outTurns);
+    // 预选阶段用满血对位估计先手与战损；最终结果另走逐回合模拟。
+    const first = unit.realStats.spe >= enemy.realStats.spe;
+    const wear = Math.min(1.25, Math.max(0, outTurns - (first ? 1 : 0)) * 0.9 / inTurns);
+    return { attack, counter, oa, wear };
+  }
 
-      for (let turn = 0; turn < 60 && ally.hp > 0 && fHp > 0; turn++) {
-        const aSpe = ally.realStats.spe * (aSt === 4 ? 0.25 : 1);
-        const fSpe = foe.spe * (fSt === 4 ? 0.25 : 1);
-        const allyFirst = aSpe > fSpe || (aSpe === fSpe && rand() < 0.5);
-        for (let oi = 0; oi < 2 && ally.hp > 0 && fHp > 0; oi++) {
-          const isAlly = oi === 0 ? allyFirst : !allyFirst;
-          if (isAlly) {
-            if (aSt === 3) { if (rand() < 0.2) aSt = 0; else continue; }
-            else if (aSt === 4) { aStT++; if (rand() < 0.25) { if (aStT >= 3) aSt = 0; continue; } }
-            let hit = true;
-            if (aMiss) aMiss = false;
-            else if (rand() * 100 > aMv.acc) { aMiss = true; hit = false; }
-            if (hit) {
-              const atk = aMv.isPhys ? ally.realStats.atk * (aSt === 1 ? 0.75 : 1) : ally.realStats.spa * (aSt === 2 ? 0.75 : 1);
-              const def = aMv.isPhys ? foe.def : foe.spd * (fSt === 3 ? 0.75 : 1);
-              const crit = rand() < (1 / 24) ? 1.5 : 1;
-              const dmg = Math.max(1, Math.floor((aLvK * aMv.power * atk / def + 2) * aStab * aEff * crit * (0.85 + rand() * 0.15)));
-              fHp -= dmg;
-              if (fHp > 0 && !fSt && aMv.stCode) {
-                const sc = aMv.stCode;
-                const imm = (sc === 1 && (foe.t0 === 1 || foe.t1 === 1)) || (sc === 3 && (foe.t0 === 5 || foe.t1 === 5)) || (sc === 2 && (foe.t0 === 7 || foe.t1 === 7 || foe.t0 === 16 || foe.t1 === 16));
-                if (!imm && rand() * (aMv.acc * 0.01) < aMv.stProb) { fSt = sc; fStT = 0; }
-              }
-            }
-            if (aSt === 4 && aStT >= 3) aSt = 0;
-            if (aSt === 1 || aSt === 2) { ally.hp -= Math.max(1, Math.floor(ally.realStats.hp / 8)); aStT++; if (aStT >= 5) aSt = 0; }
-          } else {
-            if (fSt === 3) { if (rand() < 0.2) fSt = 0; else continue; }
-            else if (fSt === 4) { fStT++; if (rand() < 0.25) { if (fStT >= 3) fSt = 0; continue; } }
-            let hit = Boolean(fMv && fEff > 0);
-            if (hit) {
-              if (fMiss) fMiss = false;
-              else if (rand() * 100 > fMv.acc) { fMiss = true; hit = false; }
-            }
-            if (hit) {
-              const atk = fMv.isPhys ? foe.atk * (fSt === 1 ? 0.75 : 1) : foe.spa * (fSt === 2 ? 0.75 : 1);
-              const def = fMv.isPhys ? ally.realStats.def : ally.realStats.spd * (aSt === 3 ? 0.75 : 1);
-              const crit = rand() < (1 / 24) ? 1.5 : 1;
-              const dmg = Math.max(1, Math.floor((fLvK * fMv.power * atk / def + 2) * fStab * fEff * crit * (0.85 + rand() * 0.15)));
-              ally.hp -= dmg;
-              if (ally.hp > 0 && !aSt && fMv.stCode) {
-                const sc = fMv.stCode;
-                const imm = (sc === 1 && (ally.t0 === 1 || ally.t1 === 1)) || (sc === 3 && (ally.t0 === 5 || ally.t1 === 5)) || (sc === 2 && (ally.t0 === 7 || ally.t1 === 7 || ally.t0 === 16 || ally.t1 === 16));
-                if (!imm && rand() * (fMv.acc * 0.01) < fMv.stProb) { aSt = sc; aStT = 0; }
-              }
-            }
-            if (fSt === 4 && fStT >= 3) fSt = 0;
-            if (fSt === 1 || fSt === 2) { fHp -= Math.max(1, Math.floor(foe.hp / 8)); fStT++; if (fStT >= 5) fSt = 0; }
-          }
-        }
-      }
-      foe.curHp = fHp;
-      return fHp <= 0;
-    };
+  const candyActions = pcBox.trainer.trainerActions;
 
-    const lvOf = (fl) => {
-      const [[f0, l0], [f1, l1]] = cfg.curve;
-      if (fl >= f1) return 100;
-      return Math.min(100, Math.floor(l0 + (l1 - l0) * (fl - f0) / (f1 - f0)));
-    };
-    const rankOf = (fl) => (fl < cfg.rankFrom ? 0 : Math.min(5, 1 + Math.floor((fl - cfg.rankFrom) / cfg.rankEvery)));
-    const overOf = (fl) => 1 + cfg.overAfter * Math.max(0, fl - (cfg.rankFrom + 4 * cfg.rankEvery));
-
-    const makeFoe = (base, fl) => {
-      const lv = lvOf(fl);
-      const mult = Math.pow(1.15, rankOf(fl)) * overOf(fl);
-      const bs = base.baseStats;
-      const hpBase = Math.max(1, Math.floor((Math.floor(2 * bs[0] * lv / 100) + lv + 10) * mult));
-      const hp = Math.max(1, Math.floor(hpBase * Math.min(2.5, 1 + 1.5 * lv / 100) * 1.1));
-      const st = (raw) => Math.max(1, Math.floor((Math.floor(2 * raw * lv / 100) + 5) * mult));
-      return {
-        t0: base.t0, t1: base.t1, moves: base.moves, name: base.name, level: lv,
-        hp, curHp: hp, atk: st(bs[1]), def: st(bs[2]), spa: st(bs[3]), spd: st(bs[4]), spe: st(bs[5]),
+  function simulateCandyFloors(team, typeKey, pool, env, runs = 16, day = '') {
+    if (!team.length || !pool.length || !env) return null;
+    if (!Number.isInteger(runs) || runs < 1 || team.length > engData.candyCfg.teamSize) {
+      throw new RangeError('糖果工厂模拟轮数或人数无效');
+    }
+    const floors = [], killerCount = new Map(), cache = new Map();
+    const sends = team.map(() => 0);
+    let cappedRuns = 0, rareTotal = 0;
+    // 敌人按游戏日和层数有放回抽取。战斗随机流独立，改动队伍或轮数不重排前几轮敌人。
+    function enemyFor(base, floor, cfg) {
+      const key = floor * 1000 + base.id;
+      if (cache.has(key)) return cache.get(key);
+      const stats = scaledStats(base.entry, cfg.level, cfg.mult);
+      const legal = scoring.usableMoves(weightData.profiles[base.id][4], cfg.level);
+      const enemy = {
+        id: base.id, entry: base.entry, t0: base.t0, t1: base.t1, realStats: stats, mult: cfg.mult,
+        moves: scoring.getCompactMoves(legal, base.t0, base.t1, true),
       };
-    };
-
-    const floors = [];
-    const killerCount = new Map();
+      const matchups = team.map(u => candyMatchup(u, enemy, env.flatChart));
+      const data = { enemy, matchups };
+      cache.set(key, data);
+      return data;
+    }
     for (let r = 0; r < runs; r++) {
-      const mons = team.map((u) => ({ ...u, hp: u.realStats.hp }));
-      let reached = startFloor - 1;
-      let alive = true;
-      for (let fl = startFloor; fl <= 180 && alive; fl++) {
-        // 每 5 层为糖果/营地无战斗回血层（源码 CandyRun.floorNode + cleared）
-        if (fl % cfg.camp === 0) {
-          for (const m of mons) m.hp = m.realStats.hp;
+      const sample = day || 'sample-' + r;
+      const rand = makeRng(hashSeed(`fight|${sample}|${typeKey}|${r}`));
+      const mons = team.map((face, index) => ({ face, index, hp: face.realStats.hp, status: 0, bit: 0, sleep: 0 }));
+      let reached = 0, alive = true, active = -1;
+      const fight = createTrainerFight(env.flatChart, rand, ally => {
+        if (active !== -1 && active !== ally.index) mons[active].confused=0;
+        active = ally.index;
+        sends[active]++;
+      }, candyActions(env, rand));
+      for (let fl = 1; fl <= CANDY_LIMIT && alive; fl++) {
+        const cfg = candyFloor(fl);
+        if (cfg.camp) {
+          for (const m of mons) {
+            m.hp = m.face.realStats.hp;
+            m.status = m.bit = m.sleep = m.confused = m.locks = 0;
+          }
+          rareTotal += cfg.rare;
           reached = fl;
           continue;
         }
-        for (let f = 0; f < cfg.enemySize && alive; f++) {
-          const eIdx = Math.floor(rand() * N);
-          const foe = makeFoe(pool[eIdx], fl);
-          while (alive) {
-            let bestM = null, bestOa = -1e9;
-            for (let m = 0; m < k; m++) {
-              if (mons[m].hp <= 0) continue;
-              const oa = oaTable[m][eIdx];
-              if (oa > bestOa) { bestOa = oa; bestM = mons[m]; }
-            }
-            if (!bestM) {
-              alive = false;
-              killerCount.set(foe.name, (killerCount.get(foe.name) || 0) + 1);
-              break;
-            }
-            if (fight1v1(bestM, foe)) break;
+        active = -1;
+        for(const m of mons) m.confused = m.locks = 0;
+        for (const base of candyOpponents(pool, sample, fl)) {
+          const { enemy, matchups } = enemyFor(base, fl, cfg);
+          const foe = { face: enemy, hp: enemy.realStats.hp, status: 0, bit: 0, sleep: 0 };
+          // 同一训练家的连续对手间，留场者有 0.1 分优势。糖果工厂不触发地下石板切换。
+          alive = scoring.resolveEncounter(mons, foe,
+            (_, i) => matchups[i].oa + (i === active ? 0.1 : 0),
+            (ally, target, fallback) => {
+              const pair = matchups[ally.index];
+              ally.attackFace = pair.attack;
+              target.attackFace = pair.counter;
+              return fight(ally, target, fallback);
+            });
+          if (!alive) {
+            killerCount.set(base.name, (killerCount.get(base.name) || 0) + 1);
+            break;
           }
         }
         if (alive) reached = fl;
       }
+      if (reached === CANDY_LIMIT) cappedRuns++;
       floors.push(reached);
     }
-
-    floors.sort((a, b) => a - b);
-    const topKillers = [...killerCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
+    floors.sort((a,b) => a-b);
     return {
-      runs,
-      avg: floors.reduce((a, b) => a + b, 0) / floors.length,
-      med: floors[Math.floor(floors.length / 2)],
-      p25: floors[Math.floor(floors.length * 0.25)],
-      p75: floors[Math.floor(floors.length * 0.75)],
-      topKillers,
+      runs, day, startFloor: 1, maxFloor: CANDY_LIMIT, cappedRuns, sends, avgRare: rareTotal / runs,
+      avg: floors.reduce((a,b) => a+b, 0) / runs,
+      med: floors[Math.floor(runs/2)], p25: floors[Math.floor(runs*0.25)], p75: floors[Math.floor(runs*0.75)],
+      topKillers: [...killerCount.entries()].sort((a,b) => b[1]-a[1]).slice(0,3).map(([name]) => name),
     };
   }
 
-  function computeCandyTeam(typeKey, maxDex, strictNoDup = false, simRuns = 16) {
+  function computeCandyTeam(typeKey, maxDex, strictNoDup = false, simRuns = 16, day = '') {
     const env = getEnv();
     const pool = getCandyPool(typeKey, maxDex);
     const allUnits = pcBox.getAllOwnedUnits(true).filter((u) => !candyExcluded.has(u.unitKey));
@@ -408,14 +356,14 @@
       const wWear = new Float32Array(N);
       let sumW = 0;
       for (let i = 0; i < N; i++) {
-        const m = scoring.fast1v1Metrics(u.realStats, u.t0, u.t1, u.moves, pool[i], flatChart, 1.0);
+        const m = candyMatchup(u, pool[i], flatChart);
         wOa[i] = m.oa;
         wWear[i] = m.wear;
         sumW += m.wear;
       }
       matchupMap.set(u.unitKey, { wOa, wWear });
       const sortedW = Float32Array.from(wWear).sort();
-      const topK = Math.max(3, Math.ceil(N * 0.30));
+      const topK = Math.min(N, Math.max(3, Math.ceil(N * 0.30)));
       let specW = 0;
       for (let i = 0; i < topK; i++) specW += sortedW[i];
       const soloScore = 100 / (sumW / N + 0.08);
@@ -440,7 +388,7 @@
     }
 
     const softDupPenalty = strictNoDup ? 0 : 0.015;
-    const teamSize = Math.min(6, allUnits.length);
+    const teamSize = Math.min(engData.candyCfg.teamSize, allUnits.length);
     const team = [];
     const used = new Set();
 
@@ -556,13 +504,14 @@
         handledSample: topHandled,
       };
     });
-    picks.sort((a, b) => b.sharePct - a.sharePct || b.unit.mult - a.unit.mult);
 
-    const sim = simulateCandyFloors(team, typeKey, pool, env, simRuns);
+    const sim = simulateCandyFloors(team, typeKey, pool, env, simRuns, day);
+    const sends = sim.sends.reduce((sum, n) => sum + n, 0);
+    picks.forEach((pick, i) => { pick.sharePct = sends ? Math.round(sim.sends[i] * 100 / sends) : 0; });
     return { picks, pool, traps, syn, sim, unitCount: allUnits.length };
   }
 
-  // ==================== 2. 🧊 宝可方块首领引擎（1:1 150 秒实时事件流竞速） ====================
+  // ==================== 2. 🧊 宝可方块首领引擎（150 秒实时事件流竞速） ====================
   function buildBlocBossAtStep(bossId, stepObj, tasteKey) {
     const bb = engData.blocBoss;
     const entry = pokemonById.get(bossId);
@@ -590,48 +539,44 @@
   function pickBlocBestMove(unit, bossT0, bossT1, flatChart) {
     const profile = weightData.profiles[unit.id];
     const lv = unit.level || 100;
-    const banSet = unit.meta?.ban?.length ? new Set(unit.meta.ban) : null;
-    const rawMoves = profile?.[4] || [];
-    const usable = rawMoves.filter((m) => (m[6] || 1) <= lv && (!banSet || !banSet.has(m[5])));
-    const list = usable.length ? usable : rawMoves;
-    let bestScore = -1;
-    let bestMove = null;
-    for (let i = 0; i < list.length; i++) {
-      const m = list[i];
-      const power = m[2];
-      if (power <= 0) continue;
-      const tIdx = scoring.TYPE_IDX[m[0]];
-      if (tIdx === undefined) continue;
-      const isPhys = m[1] === 1;
-      const stab = (tIdx === unit.t0 || tIdx === unit.t1) ? 1.5 : 1;
-      const eff = Math.max(0.25, scoring.effFlat(flatChart, tIdx, bossT0, bossT1));
-      const offStat = isPhys ? unit.realStats.atk : unit.realStats.spa;
-      // 源码 bestMoveAgainst 仅按 power * stab * eff * offStat 选出主输出招式
-      const score = power * stab * eff * offStat;
-      if (score > bestScore) {
-        bestScore = score;
-        bestMove = {
-          slug: m[5],
-          typeKey: m[0],
-          tIdx,
-          isPhys,
-          power,
-          stab,
-          eff,
-        };
-      }
+    const list = scoring.usableMoves(profile?.[4] || [], lv, unit.meta?.ban,unit.id);
+    // Game.bestMoveAgainst 使用基础种族值与命中率，不读取培养后的攻击，也不预先给免疫保底。
+    let best = null, neutral = null;
+    let bestScore = 0, neutralScore = -1;
+    for (const [typeKey, stat, power, accuracy, , slug] of list) {
+      const tIdx = scoring.TYPE_IDX[typeKey];
+      if (power <= 0 || tIdx === undefined) continue;
+      const stab = tIdx === unit.t0 || tIdx === unit.t1 ? 1.5 : 1;
+      const eff = scoring.effFlat(flatChart, tIdx, bossT0, bossT1);
+      const base = power * accuracy / 100 * stab;
+      const neutralValue = base * unit.entry.stats[stat];
+      const score = base * eff * unit.entry.stats[stat];
+      const pick = { slug, typeKey, tIdx, isPhys: stat === 1, power, stab, eff: Math.max(0.25, eff) };
+      if (neutralValue > neutralScore) { neutralScore = neutralValue; neutral = pick; }
+      if (score > bestScore) { bestScore = score; best = pick; }
     }
-    return bestMove;
+    // 全部免疫时回退到忽略属性的最强攻击。只有变化招式时，zo 返回威力 0，
+    // 仍要走 +2 基础伤害、暴击和浮动。站内攻击表省略变化招式，按其属性估算。
+    if (best || neutral) return best || neutral;
+    const slug = ({63: 'teleport', 129: 'splash', 132: 'transform', 349: 'splash'})[unit.id] || null;
+    const typeKey = slug === 'teleport' ? 'psychic' : 'normal';
+    const tIdx = scoring.TYPE_IDX[typeKey];
+    return {
+      slug, typeKey, tIdx, isPhys: true, power: 0,
+      stab: tIdx === unit.t0 || tIdx === unit.t1 ? 1.5 : 1,
+      eff: Math.max(0.25, scoring.effFlat(flatChart, tIdx, bossT0, bossT1)),
+    };
   }
 
   function blocDmgFormula(lv, power, atk, def) {
     return Math.floor(Math.floor(Math.floor(2 * lv / 5 + 2) * power * atk / Math.max(1, def)) / 50) + 2;
   }
 
-  function simulateBlocBoss(team, bossCfg, tasteKey, env, runs = 12) {
+  function simulateBlocBoss(team, bossCfg, tasteKey, env, runs = 12, seed = null) {
     const bb = engData.blocBoss;
     const k = team.length;
     if (!k || !bossCfg || !env) return null;
+    if (!Number.isInteger(runs) || runs < 1 || k > bb.teamSize) throw new RangeError('方块首领模拟轮数或人数无效');
     const bossEntry = pokemonById.get(bossCfg.id);
     const bossTypes = bossEntry.slots.map((s) => scoringTypes.get(s));
     const bossT0 = scoring.TYPE_IDX[bossTypes[0]] ?? 0;
@@ -652,9 +597,8 @@
     });
 
     const bossInterval = bb.bossS / (tasteKey === 'spe' ? (1 + bb.likeBonus) : 1);
-    const seedKey = `bloc|${bossCfg.id}|${tasteKey}|${runs}|${team.map((u) => `${u.unitKey}:${u.rank}:${u.level}:${u.mult.toFixed(3)}`).sort().join(',')}`;
-    const rand = makeRng(hashSeed(seedKey));
-
+    // 书签没有原游戏 UID。各替补使用相同的试验种子，增加轮数时保留已有样本。
+    const firstSeed = seed ?? hashSeed(`bloc|${bossCfg.id}|${tasteKey}`);
     let sumDmg = 0;
     let sumStep = 0;
     let sumPct = 0;
@@ -664,9 +608,10 @@
     const allyDmg = new Float64Array(k);
     const allySurv = new Float64Array(k);
     const allyKo = new Int32Array(k);
-    const stepArr = [];
+    const outcomes = [];
 
     for (let r = 0; r < runs; r++) {
+      const rand = makeRng(r ? hashSeed(`${firstSeed}|${r}`) : firstSeed);
       let stepIdx = 0;
       let curBoss = stepBosses[0];
       let curHp = curBoss.hp;
@@ -726,32 +671,17 @@
         } else {
           const bm = bossMoves[mCursor++ % bossMoves.length];
           const bOff = bm.isPhys ? curBoss.atk : curBoss.spa;
-          if (bm.isSpread) {
-            for (let i = 0; i < k; i++) {
-              if (ko[i] >= 0) continue;
-              const eff = allyPre[i].bossEffs[(mCursor - 1) % bossMoves.length];
-              if (eff <= 0) continue;
-              const aDef = bm.isPhys ? allyPre[i].u.realStats.def : allyPre[i].u.realStats.spd;
-              const dmg = Math.round(blocDmgFormula(curBoss.level, bm.power, bOff, aDef) * bm.stab * eff * (0.85 + 0.15 * rand()) * bb.spreadX * bb.bossK);
-              hp[i] -= dmg;
-              if (hp[i] <= 0) { hp[i] = 0; ko[i] = nextT; }
-            }
-          } else {
-            // 随机挑 1 名存活队员承受单体攻击
-            let pick = Math.floor(rand() * aliveCount);
-            let target = 0;
-            for (let i = 0; i < k; i++) {
-              if (ko[i] >= 0) continue;
-              if (pick === 0) { target = i; break; }
-              pick--;
-            }
-            const eff = allyPre[target].bossEffs[(mCursor - 1) % bossMoves.length];
-            if (eff > 0) {
-              const aDef = bm.isPhys ? allyPre[target].u.realStats.def : allyPre[target].u.realStats.spd;
-              const dmg = Math.round(blocDmgFormula(curBoss.level, bm.power, bOff, aDef) * bm.stab * eff * (0.85 + 0.15 * rand()) * bb.bossK);
-              hp[target] -= dmg;
-              if (hp[target] <= 0) { hp[target] = 0; ko[target] = nextT; }
-            }
+          // 即使属性免疫也要消耗这次伤害浮动的随机数，否则后续整条时间轴会错位。
+          let pick = bm.isSpread ? -1 : Math.floor(rand() * aliveCount);
+          for (let i = 0; i < k; i++) {
+            if (ko[i] >= 0 || (!bm.isSpread && pick-- !== 0)) continue;
+            const eff = allyPre[i].bossEffs[(mCursor - 1) % bossMoves.length];
+            const def = bm.isPhys ? allyPre[i].u.realStats.def : allyPre[i].u.realStats.spd;
+            const raw = blocDmgFormula(curBoss.level, bm.power, bOff, def);
+            const dmg = Math.round(raw * bm.stab * eff * (0.85 + 0.15 * rand()) * (bm.isSpread ? bb.spreadX : 1) * bb.bossK);
+            hp[i] -= dmg;
+            if (hp[i] <= 0) { hp[i] = 0; ko[i] = nextT; }
+            if (!bm.isSpread) break;
           }
           bossT = nextT + bossInterval;
         }
@@ -760,7 +690,7 @@
       sumDmg += totalDmg;
       sumStep += stepIdx;
       sumPct += curHp / curBoss.hp;
-      stepArr.push(stepIdx);
+      outcomes.push({ step: stepIdx, remaining: curHp / curBoss.hp });
       let blocks = 0, rb = 0;
       for (let s = 1; s <= stepIdx; s++) {
         blocks += steps[s].g || 0;
@@ -774,8 +704,9 @@
       }
     }
 
-    stepArr.sort((a, b) => a - b);
-    const medStep = stepArr[Math.floor(stepArr.length / 2)];
+    outcomes.sort((a,b) => a.step - b.step || b.remaining - a.remaining);
+    const median = outcomes[Math.floor(runs / 2)];
+    const medStep = median.step;
     const avgDmg = sumDmg / runs;
     return {
       runs,
@@ -783,12 +714,14 @@
       avgStep: sumStep / runs,
       medStep,
       medStepLabel: stepLabel(steps[medStep]),
+      medRemPct: Math.round(100 * median.remaining),
+      medCleared: medStep === steps.length - 1 && median.remaining === 0,
       avgRemPct: Math.round((100 * sumPct) / runs),
       avgBlocks: sumBlocks / runs,
       avgRb: sumRb / runs,
       avgAliveEnd: sumAliveEnd / runs,
       members: allyPre.map((ap, i) => ({
-        unit: ap.u,
+        unit: ap.u, slot: i + 1,
         move: ap.mv,
         avgDmg: allyDmg[i] / runs,
         dmgSharePct: avgDmg > 0 ? Math.round((100 * (allyDmg[i] / runs)) / avgDmg) : 0,
@@ -868,12 +801,13 @@
       used.add(item.u.unitKey);
     }
 
-    // 3. 真实 150 秒时间轴精修（直接用 4 轮实机时间轴验证替补/超级换人是否真涨伤害！）
+    // 3. 用相同的 4 轮样本比较换人后的伤害
+    const initialTeam = [...team];
     if (team.length >= 2) {
-      let bestDmg = simulateBlocBoss(team, bossCfg, tasteKey, env, 4).avgDmg;
-      const unused = shortlist.filter((u) => !used.has(u.unitKey)).slice(0, 10);
+      const alternatives = [...new Set([...shortlist, ...initialTeam])];
       // 优先检查队内最弱输出/早死位与 Mega 位的替换
       const initSim = simulateBlocBoss(team, bossCfg, tasteKey, env, 4);
+      let bestDmg = initSim.avgDmg;
       const weakOrder = initSim.members
         .map((m, idx) => ({ idx, dmg: m.avgDmg, isMega: m.unit.entry.isMega }))
         .sort((a, b) => a.dmg - b.dmg);
@@ -886,7 +820,7 @@
         const oldU = team[pos];
         let bestSwap = null;
         let bestSc = bestDmg * 1.003; // 至少提升 0.3% 才换，避开随机抖动
-        for (const cand of unused) {
+        for (const cand of alternatives) {
           if (used.has(cand.unitKey)) continue;
           team[pos] = cand;
           if (pcBox.isValidTeam(team, env, strictNoDup)) {
@@ -905,9 +839,11 @@
       }
     }
 
-    const sim = simulateBlocBoss(team, bossCfg, tasteKey, env, simRuns);
-    if (sim) {
-      sim.members.sort((a, b) => b.avgDmg - a.avgDmg);
+    // 卡片序号对应首击和大招时刻，不能在模拟后按伤害重排。
+    let sim = simulateBlocBoss(team, bossCfg, tasteKey, env, simRuns);
+    if (initialTeam.some((m, i) => m !== team[i])) {
+      const baseline = simulateBlocBoss(initialTeam, bossCfg, tasteKey, env, simRuns);
+      if (baseline.avgDmg > sim.avgDmg) sim = baseline;
     }
     return { bossCfg, sim, unitCount: allUnits.length };
   }
@@ -928,8 +864,11 @@
   }
 
   function formatTasteBadge(meta) {
-    if (!meta?.up) return '';
-    return Object.entries(meta.up).map(([k, v]) => `${TASTE_LABELS[k] || k}+${Math.round(v)}`).join('/');
+    if (!meta?.up && !meta?.h) return '';
+    return Object.keys(TASTE_LABELS).flatMap(k => {
+      const change = 100 * (pcBox.calcTasteMult(meta,k) - 1);
+      return change ? [`${TASTE_LABELS[k]}${change > 0 ? '+' : ''}${num1.format(change)}%`] : [];
+    }).join('/');
   }
 
   function renderCandyView() {
@@ -943,9 +882,8 @@
       btn.type = 'button';
       btn.style.setProperty('--type', t.color);
       btn.onclick = () => {
-        candyType = tk;
+        if (!saveDailyState({ candyType: tk })) return;
         candyDeepRuns = 16;
-        saveDailyState();
         renderCandyView();
       };
       typeBar.append(btn);
@@ -958,7 +896,7 @@
     const deepBtn = $('candy-btn-deep-sim');
     deepBtn.textContent = candyDeepRuns >= 40 ? '⚡ 已深度验算 (40轮)' : '⚡ 深度模拟 (40轮)';
 
-    const res = computeCandyTeam(candyType, candyMaxDex, candyStrictNoDup, candyDeepRuns);
+    const res = computeCandyTeam(candyType, candyMaxDex, candyStrictNoDup, candyDeepRuns, candyDay);
     const tMeta = typeByKey.get(candyType);
     const emptyEl = $('candy-empty-notice');
     const mainEl = $('candy-main-wrap');
@@ -980,16 +918,17 @@
 
     $('candy-pool-traps').innerHTML = `
       <div class="daily-trap-head">
-        <strong>⚠️ 「${tMeta.name}」属性完整敌池共 ${res.pool.length} 只（已避开游戏内置仅看 Top 10 高种族值的盲区）</strong>
-        <span class="section-sub">每层随机 6 只 · 每 5 层营地满血恢复 · 60 层起每 5 层升 1 阶 · 80 层后每层 +4%</span>
+        <strong>⚠️ 「${tMeta.name}」属性完整敌池共 ${res.pool.length} 只</strong>
+        <span class="section-sub">1–56 层 Lv.80→100 · 60 层起每 5 层升 1 阶 · 80 层后每层 +4%</span>
       </div>
       <div class="daily-trap-list">${trapHtml}</div>
     `;
 
     const sim = res.sim;
     $('candy-summary').textContent = sim
-      ? `已为「${tMeta.name}」糖果工厂规划最优 6 人联防队（${sim.runs} 轮实机模拟均层 ~${Math.round(sim.avg)} 层 · 中位 ${sim.med} 层 · [${sim.p25}–${sim.p75}]` +
-        (sim.topKillers.length ? ` · 常见高危敌怪：${sim.topKillers.join(' / ')}` : '') + '）'
+      ? `推荐 ${res.picks.length}/6 只 · ${sim.day || '多组对手'} · ${sim.runs} 轮平均通过 ${num1.format(sim.avg)} 层 · 中位 ${sim.med} 层（中间 50% 为 ${sim.p25}–${sim.p75} 层）· 平均 ${num1.format(sim.avgRare)} 颗神奇糖果` +
+        (sim.cappedRuns ? ` · ${sim.cappedRuns} 轮达到模拟上限 ${sim.maxFloor} 层` : '') +
+        (sim.topKillers.length ? ` · 常见团灭对手为 ${sim.topKillers.join(' / ')}` : '')
       : '暂无可用宝可梦';
 
     const grid = $('candy-picks-grid');
@@ -1007,13 +946,13 @@
       if (unit.level < 100) tags.append(el('span', `Lv.${unit.level}`, 'dp-tag'));
       const tTxt = formatTasteBadge(unit.meta);
       if (tTxt) tags.append(el('span', `🍬${tTxt}`, 'dp-tag dp-sim'));
-      tags.append(el('span', `对位 ${sharePct}%`, 'dp-tag dp-guard'));
+      tags.append(el('span', `出战 ${sharePct}%`, 'dp-tag dp-guard'));
 
       const nameBox = el('div', '', 'dispatch-pick-namebox');
       nameBox.append(
         el('strong', `${idx + 1}. ${unit.entry.name}${unit.shiny ? ' ✨' : ''}`),
         tags,
-        el('div', handledSample.length ? `主克代表：${handledSample.join('、')}` : '联防替补位', 'daily-pick-sub')
+        el('div', handledSample.length ? `预估对位：${handledSample.join('、')}` : '联防替补位', 'daily-pick-sub')
       );
 
       mainBtn.append(createSprite(unit.entry.id, 'sm'), nameBox);
@@ -1026,7 +965,7 @@
         candyExcluded.add(unit.unitKey);
         candyDeepRuns = 16;
         renderCandyView();
-        showToast(`已暂时排除 ${unit.entry.name}，已重新规划糖果工厂 6 人队`);
+        showToast(`已暂时排除 ${unit.entry.name}，已重新规划糖果工厂队伍`);
       };
 
       card.append(mainBtn, excl);
@@ -1058,9 +997,8 @@
       btn.type = 'button';
       btn.title = `${tm.cube} · ${tm.tip}`;
       btn.onclick = () => {
-        blocTaste = tm.key;
+        if (!saveDailyState({ blocTaste: tm.key })) return;
         blocDeepRuns = 12;
-        saveDailyState();
         renderBlocView();
       };
       tasteBar.append(btn);
@@ -1111,10 +1049,11 @@
       emptyEl.hidden = true;
       mainEl.hidden = false;
       const sim = res.sim;
+      const progress = sim.medCleared ? '清空末阶段' : `${sim.medStepLabel}，该阶段剩余${sim.medRemPct ? `约 ${sim.medRemPct}%` : '不足 1%'} 生命`;
       $('bloc-summary').textContent =
-        `150 秒 10 人最优竞速队（${sim.runs} 轮实机时间轴验算）：预计击破 ${sim.medStepLabel}（下阶段剩余约 ${sim.avgRemPct}% 血）· 预计总伤 ${formatDamage(sim.avgDmg)} · 预计掉落 ${num1.format(sim.avgBlocks)} 个方块` +
-        (sim.avgRb > 0 ? ` + ${num1.format(sim.avgRb)} 颗神奇糖` : '') +
-        ` · 终场存活 ${num1.format(sim.avgAliveEnd)}/${sim.members.length} 只`;
+        `推荐 ${sim.members.length}/10 只 · ${sim.runs} 轮模拟 · 中位进度为 ${progress} · 平均总伤 ${formatDamage(sim.avgDmg)} · 平均获得 ${num1.format(sim.avgBlocks)} 个普通方块` +
+        (sim.avgRb > 0 ? ` + ${num1.format(sim.avgRb)} 个彩虹能量方块` : '') +
+        ` · 平均存活 ${num1.format(sim.avgAliveEnd)}/${sim.members.length} 只`;
 
       const grid = $('bloc-picks-grid');
       grid.replaceChildren();
@@ -1133,11 +1072,11 @@
         const tTxt = formatTasteBadge(u.meta);
         if (tTxt) tags.append(el('span', `🍬${tTxt}`, 'dp-tag dp-sim'));
         if (m.move) {
-          tags.append(el('span', `${getMoveZh(m.move.slug)} ×${num1.format(m.move.eff)}`, 'dp-tag'));
+          tags.append(el('span', m.move.power ? `${getMoveZh(m.move.slug)} ×${m.move.eff}` : '无攻击招式 · 估算基础伤害', 'dp-tag'));
         }
         const survTag = el(
           'span',
-          m.avgSurvS >= 149 ? '存活 150s' : `约 ${Math.round(m.avgSurvS)}s 阵亡`,
+          m.koPct === 0 ? '存活 150s' : `平均在场 ${num1.format(m.avgSurvS)}s`,
           'dp-tag ' + (m.avgSurvS < 135 ? 'dp-warn' : 'dp-guard')
         );
         tags.append(survTag);
@@ -1159,7 +1098,7 @@
           blocExcluded.add(u.unitKey);
           blocDeepRuns = 12;
           renderBlocView();
-          showToast(`已暂时排除 ${u.entry.name}，已重新规划宝可方块首领 10 人队`);
+          showToast(`已暂时排除 ${u.entry.name}，已重新规划宝可方块首领队伍`);
         };
 
         card.append(mainBtn, excl);
@@ -1177,9 +1116,8 @@
       const btn = el('button', '', 'bloc-roster-card' + (b.id === blocBossId ? ' active' : ''));
       btn.type = 'button';
       btn.onclick = () => {
-        blocBossId = b.id;
+        if (!saveDailyState({ blocBossId: b.id })) return;
         blocDeepRuns = 12;
-        saveDailyState();
         renderBlocView();
         $('bloc-boss-intel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
@@ -1197,6 +1135,7 @@
   }
 
   function renderDailyTab() {
+    if (app.deferTab?.('tab-daily', renderDailyTab)) return;
     for (const btn of document.querySelectorAll('[data-daily-sub]')) {
       btn.classList.toggle('active', btn.dataset.dailySub === dailySub);
     }
@@ -1211,31 +1150,40 @@
 
     for (const btn of document.querySelectorAll('[data-daily-sub]')) {
       btn.onclick = () => {
-        dailySub = btn.dataset.dailySub;
-        saveDailyState();
+        if (!saveDailyState({ dailySub: btn.dataset.dailySub })) return;
         renderDailyTab();
       };
     }
 
     // Candy Factory controls
+    $('candy-day').value = candyDay;
+    $('candy-day').onchange = (e) => {
+      candyDay = e.target.value;
+      candyDeepRuns = 16;
+      renderCandyView();
+    };
     $('candy-region-select').value = String(candyMaxDex);
     $('candy-region-select').onchange = (e) => {
-      candyMaxDex = Number(e.target.value) || 721;
+      if (!saveDailyState({ candyMaxDex: Number(e.target.value) || 721 })) {
+        e.target.value = String(candyMaxDex);
+        return;
+      }
       candyDeepRuns = 16;
-      saveDailyState();
       renderCandyView();
     };
     $('candy-no-dup').checked = candyStrictNoDup;
     $('candy-no-dup').onchange = (e) => {
-      candyStrictNoDup = e.target.checked;
+      if (!saveDailyState({ candyStrictNoDup: e.target.checked })) {
+        e.target.checked = candyStrictNoDup;
+        return;
+      }
       candyDeepRuns = 16;
-      saveDailyState();
       renderCandyView();
     };
     $('candy-btn-deep-sim').onclick = () => {
       candyDeepRuns = 40;
       renderCandyView();
-      showToast('已完成 40 轮糖果工厂实机蒙特卡洛深度验算');
+      showToast('已完成 40 轮糖果工厂蒙特卡洛深度验算');
     };
     $('candy-btn-clear-excl').onclick = () => {
       candyExcluded.clear();
@@ -1248,16 +1196,20 @@
 
     // Bloc Boss controls
     $('bloc-boss-select').onchange = (e) => {
-      blocBossId = Number(e.target.value) || 143;
+      if (!saveDailyState({ blocBossId: Number(e.target.value) || 143 })) {
+        e.target.value = String(blocBossId);
+        return;
+      }
       blocDeepRuns = 12;
-      saveDailyState();
       renderBlocView();
     };
     $('bloc-no-dup').checked = blocStrictNoDup;
     $('bloc-no-dup').onchange = (e) => {
-      blocStrictNoDup = e.target.checked;
+      if (!saveDailyState({ blocStrictNoDup: e.target.checked })) {
+        e.target.checked = blocStrictNoDup;
+        return;
+      }
       blocDeepRuns = 12;
-      saveDailyState();
       renderBlocView();
     };
     $('bloc-btn-deep-sim').onclick = () => {
@@ -1278,8 +1230,7 @@
     const jumpCandy = $('farm-btn-jump-candy');
     if (jumpCandy) {
       jumpCandy.onclick = () => {
-        dailySub = 'candy';
-        saveDailyState();
+        if (!saveDailyState({ dailySub: 'candy' })) return;
         switchTab('tab-daily');
         renderDailyTab();
       };
@@ -1287,8 +1238,7 @@
     const jumpBloc = $('taste-btn-jump-bloc');
     if (jumpBloc) {
       jumpBloc.onclick = () => {
-        dailySub = 'bloc';
-        saveDailyState();
+        if (!saveDailyState({ dailySub: 'bloc' })) return;
         switchTab('tab-daily');
         renderDailyTab();
       };
@@ -1300,10 +1250,10 @@
 
   window.PCDaily = {
     refresh: renderDailyTab,
-    computeCandyTeam,
+    computeCandyTeam, getCandyPool, candyFloor, candyOpponents, candyActions,
     simulateCandyFloors,
     computeBlocBossTeam,
-    simulateBlocBoss,
+    simulateBlocBoss, pickBlocBestMove, buildBlocBossAtStep,
   };
 
   initDailyTab();

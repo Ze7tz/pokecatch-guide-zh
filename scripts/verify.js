@@ -17,7 +17,7 @@ for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 
 // Check every $('id') in app.js, type-tools.js, box-dispatch.js, daily-dispatch.js, and story-guide.js exists in index.html
-for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/daily-dispatch.js', 'js/story-guide.js']) {
+for (const fname of ['js/app.js', 'js/story-guide.js', 'js/raids.js', 'js/daycare.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/daily-dispatch.js']) {
   const srcCode = fs.readFileSync(path.join(root, fname), 'utf8');
   const missingIds = [...new Set([...srcCode.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]))].filter(id => !htmlIds.has(id));
   if (missingIds.length) throw new Error('Missing DOM IDs referenced in ' + fname + ': ' + missingIds.join(', '));
@@ -27,7 +27,7 @@ for (const fname of ['js/app.js', 'js/type-tools.js', 'js/box-dispatch.js', 'js/
 // 2. Execute all JS data & scoring scripts in a clean sandbox
 const sandbox = { window: {}, console };
 sandbox.window = sandbox;
-for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-engine.js', 'js/data-guides.js', 'js/data-story.js', 'js/scoring.js']) {
+for (const f of ['js/data-dex.js', 'js/data-weights.js', 'js/data-engine.js', 'js/data-farm.js', 'js/data-berries.js', 'js/data-raids.js', 'js/raids.js', 'js/data-underground.js', 'js/underground-guide.js', 'js/scoring.js', 'js/data-themes.js', 'js/data-guides.js', 'js/data-story.js', 'js/training.js', 'js/daycare.js']) {
   vm.runInNewContext(fs.readFileSync(path.join(root, f), 'utf8'), sandbox, { filename: f });
 }
 
@@ -195,6 +195,7 @@ sandbox.document = {
 sandbox.Option = function (text, value) { return { text, value }; };
 sandbox.localStorage = {
   getItem: (k) => mockStorage.get(k) ?? null,
+  removeItem: (k) => mockStorage.delete(k),
   setItem: (k, v) => mockStorage.set(k, String(v)),
 };
 sandbox.setTimeout = () => 0;
@@ -295,6 +296,39 @@ if (!blocRes.sim || blocRes.sim.members.length !== 10 || blocRes.sim.avgDmg <= 0
 }
 console.log('Daily dispatch check: pc-box-1 OK | Candy(Normal):', candyRes.picks.map(p => p.unit.entry.name).join('+') + ' (~' + candyRes.sim.avg.toFixed(1) + 'F) | Bloc(卡比兽): ' + blocRes.sim.medStepLabel + ' (' + Math.round(blocRes.sim.avgDmg / 1e4) + '万)');
 
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-scorer.js'), 'utf8'), {
+  site: sandbox, typeKeys, candyRes, blocRes, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-scorer.js', timeout: 30000 });
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-daily.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, typeKeys, candyRes, blocRes, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-daily.js', timeout: 30000 });
+
+vm.runInNewContext(fs.readFileSync(path.join(root,'scripts/verify-combat.js'),'utf8'), {
+  site:sandbox, storage:mockStorage, typeKeys, assert:require('node:assert/strict'), console,
+}, {filename:'scripts/verify-combat.js',timeout:15000});
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-raids.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, typeKeys, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-raids.js', timeout: 10000 });
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-daycare.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-daycare.js', timeout: 10000 });
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-training.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-training.js', timeout: 10000 });
+
+// 限时运行，出现同步死循环时直接使 CI 失败。
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-p0.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, typeKeys, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-p0.js', timeout: 30000 });
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-underground.js'), 'utf8'), {
+  site: sandbox, storage: mockStorage, typeKeys, assert: require('node:assert/strict'), console,
+}, { filename: 'scripts/verify-underground.js', timeout: 30000 });
+
 // 7. Regression check: 🧭 Region Progression (data-story.js + story-guide.js)
 const storyRaw = fs.readFileSync(path.join(root, 'js/data-story.js'), 'utf8');
 if (/高级球|超级球/.test(storyRaw)) {
@@ -330,6 +364,9 @@ for (const [rk, reg] of Object.entries(sd.regions)) {
   }
 }
 vm.runInNewContext(fs.readFileSync(path.join(root, 'js/story-guide.js'), 'utf8'), sandbox, { filename: 'js/story-guide.js' });
+vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts/verify-story.js'),'utf8'), {
+  site:sandbox, storage:mockStorage, typeKeys, assert:require('node:assert/strict'), console,
+}, {filename:'scripts/verify-story.js',timeout:60000});
 let storyChecked = 0;
 for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
   const reg = sd.regions[rk];
@@ -368,17 +405,14 @@ for (const rk of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']) {
           const mu = sandbox.PCStory.analyzeBossMatchup(it.team, it.boss, it.ch.cap, it.ch.gauntlet);
           for (const c of mu?.counters || []) {
             const curId = c.member.stage.currentId;
-            const unlockedTypes = new Set((sd.learnMoves?.[curId] || []).filter(x => x[0] <= it.ch.cap && x[2] >= 35).map(x => x[1]));
             for (const b of c.beats) {
+              const move = sd.learnMoves[curId].find(r=>r[4]===b.move.mv);
+              if (!move || move[0]>it.ch.cap || move[1]!==b.move.type || move[6]!==b.move.power)
+                throw new Error('Unavailable story move: '+curId+' '+b.move.mv);
               const eTypes = (pokeMap.get(b.eid)?.slots || []).map(sid => typeKeys.get(sid)).filter(Boolean);
-              let realBest = 1;
-              for (const rt of unlockedTypes) {
-                const row = sandbox.PC_WEIGHT_DATA.chart[rt] || {};
-                let mult = 1;
-                for (const et of eTypes) mult *= (row[et] ?? 1);
-                if (mult > realBest) realBest = mult;
-              }
-              if (realBest < 2) {
+              const row = sandbox.PC_WEIGHT_DATA.chart[move[1]];
+              const mult = eTypes.reduce((v,t)=>v*(row[t]??1),1);
+              if (mult < 2 || mult !== b.bestHit) {
                 throw new Error(`Phantom move counter in ${rk} Ch${it.ch.ch}(Lv.${it.ch.cap}): #${curId} vs #${b.eid}`);
               }
             }
@@ -394,4 +428,203 @@ console.log('Story guide check: 6 regions (102 chapters) × 3 starters × 2 mode
 console.log('Underground Hungarian teams:', teams.map(t => t.length).join('/'), '| Unique species:', speciesUsed.size);
 console.log('Total forms:', pokemon.length, '| Moves:', Object.keys(sandbox.PC_MOVE_ZH).length, '| Megas:', pokemon.filter(p => p.isMega).length, '| Supreme:', pokemon.filter(p => p.gemRarity === 'supreme').length);
 console.log('Guides:', allGuideKeys.length, '| Active assets:', diskAssets.length, '(0 orphans) | DOM IDs & Lightbox: 0 missing');
+// 在独立 VM 中绑定实际页面事件，所有写入都只到内存。
+function verifyScorerControls() {
+  const assert = require('node:assert/strict');
+  const key = 'pokecatch-zh-offline-v1';
+  const memory = new Map([[key, JSON.stringify({ weights: { underground: [2,1,1,1,1,1] }, overrides: {} })]]);
+  const nodes = new Map();
+  const make = () => ({
+    ...mkStubEl(), children: [], attrs:{}, handlers:{}, prepend() {},
+    setAttribute(k,v) { this.attrs[k]=String(v); }, removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(k,fn) { this.handlers[k]=fn; }, focus() { this.onfocus?.(); },
+    append(...args) { this.children.push(...args); },
+    appendChild(child) { this.append(child); return child; },
+    replaceChildren(...args) { this.children = args; },
+    showModal() { this.open = true; }, close() { this.open = false; },
+  });
+  const byId = id => {
+    if (!nodes.has(id)) nodes.set(id, make());
+    return nodes.get(id);
+  };
+  let refreshes = 0;
+  const ui = {
+    ...sandbox, document: { ...sandbox.document, getElementById: byId, documentElement: make(),
+      addEventListener() {}, createElement: make },
+    localStorage: {
+      getItem: k => memory.get(k) ?? null, setItem: (k,v) => memory.set(k,v), removeItem: k => memory.delete(k),
+    },
+    PCBox: { syncDialogControls() {}, refreshOnWeightChange() { refreshes++; } },
+    scrollTo() {},
+    clearTimeout() {}, URLSearchParams, location: { search: '' },
+  };
+  ui.window = ui;
+  ui.document.body = make();
+  const dark = make();
+  dark.dataset.themeVal = 'dark';
+  byId('theme-switcher').querySelectorAll = () => [dark];
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'js/scoring.js'), 'utf8'), ui);
+  vm.runInNewContext(appCode, ui, { filename: 'js/app.js', timeout: 30000 });
+  const click = id => byId(id).onclick();
+  vm.runInNewContext(fs.readFileSync(path.join(root,'js/type-tools.js'),'utf8'),ui,{filename:'js/type-tools.js'});
+  const visit = name => ui.PCApp.switchTab('tab-' + name);
+  assert.equal(byId('dex-grid').children.length,0);
+  assert.equal(byId('leg-boss').options.length,0);
+  assert.equal(byId('tc-full-matrix').children.length,0);
+  assert.equal(byId('farm-loops-table').innerHTML,'');
+  ui.PCApp.openProfile(25);
+  assert.ok(byId('dlg-moves-list').children.length);
+  byId('pokemon-dialog').close();
+  assert.equal(byId('dex-grid').children.length,0);
+  visit('typechart');
+  visit('pokedex');
+  vm.runInNewContext(fs.readFileSync(path.join(root,'scripts/verify-dex.js'),'utf8'),
+    {ui,byId,assert,memory,htmlIds,console},{filename:'scripts/verify-dex.js',timeout:15000});
+  const beforeCare=JSON.stringify([...memory]);
+  visit('mega');
+  assert.equal(byId('leg-boss').options.length,0);
+  visit('legendary');
+  visit('mega');
+  visit('legendary');
+  assert.equal(byId('leg-boss').options.length,71);
+  assert.equal(byId('slm-target').options.length,8);
+  assert.equal(byId('zyg-places').children.length,6);
+  assert.match(byId('zyg-history').textContent,/v0\.6\.22/);
+  assert.equal(byId('zyg-ver').textContent,'v0.6.41');
+  const estimate = (wins, mins, held, eligible = true) => {
+    for (const [name,value] of Object.entries({wins,minutes:mins,held})) {
+      const node = byId('zyg-' + name);
+      node.value = String(value);
+      node.valueAsNumber = Number(value);
+      node.oninput();
+    }
+    byId('zyg-eligible').checked = eligible;
+    byId('zyg-eligible').onchange();
+    return byId('zyg-howlong').textContent;
+  };
+  assert.match(estimate(600,60,0),/2,000 场.*30 个.*3\.333 小时/);
+  assert.match(estimate(120,30,76),/480 场.*240 场.*12 个.*2 小时/);
+  assert.match(estimate(120,30,76,false),/未满足/);
+  assert.match(estimate(0,60,100),/已集齐/);
+  assert.match(estimate(0,60,99),/20 场.*无法估算/);
+  assert.match(estimate(1,60,-1),/0–100/);
+  assert.match(estimate(1,0,99),/分钟至少/);
+  assert.match(estimate(0.5,1,20),/非负整数/);
+  assert.match(estimate(1,1e308,20),/范围/);
+  const changeRaid=(id,value)=>{byId(id).value=String(value);byId(id).onchange();};
+  changeRaid('leg-boss',38602);
+  assert.equal(byId('leg-stats').children.length,6);
+  assert.match(byId('leg-stats').children[5].textContent,/5\.152648/);
+  changeRaid('arc-one',1);
+  assert.match(byId('arc-team').textContent,/不同属性/);
+  changeRaid('arc-one',14);
+  changeRaid('arc-stage',5);
+  assert.match(byId('arc-team').children[0].textContent,/1\.0443/);
+  changeRaid('arc-shield','dragon');
+  assert.equal(byId('arc-teams').children[1].children.length,6);
+  changeRaid('slm-target',73841);
+  assert.match(byId('slm-field').textContent,/冰 ×0\.5/);
+  byId('slm-tries').value='250';
+  byId('slm-tries').oninput();
+  assert.equal(byId('slm-rate').textContent,'1.1%');
+  assert.equal(JSON.stringify([...memory]),beforeCare);
+  assert.ok(html.includes('靛莓果') && fs.readFileSync(path.join(root,'js/daycare.js'),'utf8').includes('靛莓果'));
+  visit('berry');
+  const changeCare=(id,value)=>{ byId(id).value=String(value); byId(id).oninput(); };
+  assert.equal((byId('berry-loops-table').innerHTML.match(/<tr>/g)||[]).length,78);
+  changeCare('berry-mode','offline');
+  changeCare('berry-target',6);
+  assert.match(byId('berry-goals').innerHTML,/天秤徽章/);
+  changeCare('egg-parent',2);
+  changeCare('egg-queue',1);
+  assert.match(byId('egg-result').innerHTML,/15\.625%/);
+  changeCare('egg-partner','lift');
+  assert.match(byId('egg-result').innerHTML,/16\.25%/);
+  changeCare('egg-ditto',-1);
+  assert.match(byId('egg-result').innerHTML,/12\.5%/);
+  changeCare('care-search','海星星');
+  assert.match(byId('care-table').innerHTML,/星桃果/);
+  assert.doesNotMatch(byId('care-table').innerHTML,/走路草/);
+  changeCare('wish-rank',5);
+  assert.match(byId('wish-table').innerHTML,/对战塔蛋池/);
+  assert.equal(JSON.stringify([...memory]),beforeCare);
+  visit('farming');
+  const ranking = byId('farm-loops-table');
+  const countRoutes = () => (ranking.innerHTML.match(/data-route=/g)||[]).length;
+  const prev = JSON.stringify([...memory]);
+  assert.equal(countRoutes(),77);
+  assert.equal(byId('farm-goals').children.length,4);
+  byId('farm-area').value = 'kalos';
+  byId('farm-area').onchange();
+  assert.equal(countRoutes(),14);
+  byId('farm-lead').value = '1';
+  byId('farm-lead').onchange();
+  assert.match(byId('farm-loops-sub').textContent,/焰白酋雷姆/);
+  ranking.onclick({target:{closest:()=>({dataset:{route:'93'}})}});
+  assert.equal(byId('farm-detail').hidden,false);
+  byId('farm-area').value = '';
+  byId('farm-area').onchange();
+  assert.equal(countRoutes(),77);
+  assert.equal(byId('farm-detail').hidden,true);
+  assert.doesNotMatch(ranking.innerHTML,/NaN|undefined|Infinity/);
+  assert.equal(JSON.stringify([...memory]),prev);
+  visit('scorer');
+  const load = payload => {
+    click('btn-import-custom');
+    byId('io-textarea').value = JSON.stringify(payload);
+    click('io-action-btn');
+  };
+  const get = () => ui.PCApp.getUndergroundWeights()[0];
+  assert.equal(get(), 2);
+  const old = memory.get(key);
+  for (const invalid of [{ format:'pc-box-1', mons:[] }, { weights:{ underground:[9,1,1,1,1,1], tower:[1] } },
+    { overrides:{ 'common/boss/electric/S':123456 } }, { overrides:[], weights:{} }]) {
+    load(invalid);
+    assert.equal(memory.get(key),old);
+    assert.equal(get(),2);
+    assert.ok(byId('io-dialog').open);
+    byId('io-dialog').close();
+  }
+  assert.equal(refreshes,0);
+  byId('activity-nav').children.find(n=>n.dataset.activity==='underground').onclick();
+  const input = byId('weight-fields').children[0].children.find(n=>n.dataset?.statIndex===0);
+  input.valueAsNumber = 3;
+  input.oninput();
+  // 后一次失败不能丢弃上一次已成功写入、还在等待重算的输入。
+  const write = ui.localStorage.setItem;
+  ui.localStorage.setItem = () => { throw Error('quota'); };
+  input.valueAsNumber = 7;
+  input.oninput();
+  ui.localStorage.setItem = write;
+  assert.equal(input.value,'3');
+  assert.equal(get(),3);
+  assert.equal(JSON.parse(memory.get(key)).weights.underground[0],3);
+  input.valueAsNumber = 4;
+  input.oninput();
+  input.onchange();
+  assert.equal(get(),4);
+  assert.equal(refreshes,1);
+  click('reset-weights');
+  assert.equal(get(),1);
+  assert.equal(refreshes,2);
+  load({weights:{underground:[2,1,1,1,1,1]},overrides:{'legendary/boss/water/S':382}});
+  assert.equal(get(),2);
+  assert.equal(refreshes,3);
+  click('btn-export-custom');
+  const exported = JSON.parse(byId('io-textarea').value);
+  assert.equal(exported.overrides['legendary/boss/water/S'],382);
+  assert.deepEqual(exported.scenario,{boss:'elite',tower:3});
+  byId('io-dialog').close();
+  const runModule = file => vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), ui, {filename:file, timeout:15000});
+  vm.runInNewContext(fs.readFileSync(path.join(root,'scripts/verify-storage.js'),'utf8'), {
+    ui, runModule, memory, key, click, byId, dark, input, load, assert, console, exported,
+  }, {filename:'scripts/verify-storage.js', timeout:30000});
+  click('btn-reset-custom');
+  assert.equal(get(),1);
+  assert.equal(refreshes,4);
+  assert.deepEqual(JSON.parse(memory.get(key)).overrides,{});
+  console.log('Scorer UI OK: legacy load, invalid input, merged edits, reset, import and export');
+}
+verifyScorerControls();
+
 console.log('ALL OFFLINE CHECKS PASSED!');
